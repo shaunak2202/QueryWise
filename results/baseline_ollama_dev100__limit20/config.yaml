@@ -1,0 +1,29 @@
+run_name: baseline_ollama_dev100__limit20
+description: 'Zero-shot baseline on a local model via Ollama (same prompt as baseline.yaml).
+  Used to measure local speed for the full-dev planning estimate, and as the no-API
+  fallback.
+
+  '
+data:
+  split: dev
+  data_dir: null
+  subset: data/subsets/dev_100.json
+  limit: 20
+llm:
+  backend: ollama
+  model: gpt-oss:20b
+  base_url: null
+  api_key_env: GROQ_API_KEY
+  temperature: 0.0
+  max_tokens: 4096
+  reasoning_effort: medium
+  extra_body: {}
+  request_timeout_s: 600.0
+  max_rate_limit_wait_s: 300.0
+  price_input_per_mtok: 0.0
+  price_output_per_mtok: 0.0
+agent:
+  strategy: zero_shot
+  sample_rows: 0
+eval:
+  timeout_s: 30.0

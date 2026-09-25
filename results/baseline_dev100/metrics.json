@@ -1,0 +1,71 @@
+{
+  "n_expected": 100,
+  "n_done": 100,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 100,
+    "correct": 47,
+    "ex": 0.47,
+    "ci95": [
+      0.37,
+      0.57
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 60,
+      "correct": 36,
+      "ex": 0.6,
+      "ci95": [
+        0.48333333333333334,
+        0.7166666666666667
+      ]
+    },
+    "moderate": {
+      "n": 30,
+      "correct": 8,
+      "ex": 0.26666666666666666,
+      "ci95": [
+        0.13333333333333333,
+        0.43333333333333335
+      ]
+    },
+    "challenging": {
+      "n": 10,
+      "correct": 3,
+      "ex": 0.3,
+      "ci95": [
+        0.0,
+        0.6
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.01,
+  "latency_s": {
+    "mean": 1.3596708441525698,
+    "p95": 2.2372881110757588
+  },
+  "tokens_per_question": {
+    "prompt_mean": 949.39,
+    "completion_mean": 293.4,
+    "reasoning_mean": 227.28,
+    "total_mean": 1242.79,
+    "total_p95": 1994.3999999999992
+  },
+  "llm_calls_per_question_mean": 1.0,
+  "cost_usd": {
+    "per_question_mean": 0.00031844849999999994,
+    "total": 0.031844849999999994,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "baseline_dev100",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}

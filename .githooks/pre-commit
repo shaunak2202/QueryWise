@@ -6,3 +6,4 @@ PY="$ROOT/.venv/bin"
 "$PY/ruff" check "$ROOT"
 "$PY/ruff" format --check "$ROOT"
 GROQ_API_KEY="" "$PY/pytest" -q "$ROOT"
+"$PY/python" "$ROOT/scripts/build_readme.py" --check

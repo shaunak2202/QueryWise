@@ -1,0 +1,71 @@
+{
+  "n_expected": 20,
+  "n_done": 20,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 20,
+    "correct": 8,
+    "ex": 0.4,
+    "ci95": [
+      0.2,
+      0.6
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 12,
+      "correct": 7,
+      "ex": 0.5833333333333334,
+      "ci95": [
+        0.3333333333333333,
+        0.8333333333333334
+      ]
+    },
+    "moderate": {
+      "n": 6,
+      "correct": 1,
+      "ex": 0.16666666666666666,
+      "ci95": [
+        0.0,
+        0.5
+      ]
+    },
+    "challenging": {
+      "n": 2,
+      "correct": 0,
+      "ex": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.0,
+  "latency_s": {
+    "mean": 15.457245531491935,
+    "p95": 36.62150059207343
+  },
+  "tokens_per_question": {
+    "prompt_mean": 769.95,
+    "completion_mean": 421.3,
+    "reasoning_mean": 0.0,
+    "total_mean": 1191.25,
+    "total_p95": 1902.8
+  },
+  "llm_calls_per_question_mean": 1.0,
+  "cost_usd": {
+    "per_question_mean": 0.0,
+    "total": 0.0,
+    "price_input_per_mtok": 0.0,
+    "price_output_per_mtok": 0.0
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "baseline_ollama_dev100__limit20",
+  "model": "gpt-oss:20b",
+  "env_consistent": true
+}

@@ -1,0 +1,38 @@
+{
+  "source_run": "baseline_dev100",
+  "source_n": 100,
+  "full_n": 1534,
+  "measured_per_question": {
+    "tokens_mean": 1242.79,
+    "llm_calls_mean": 1.0,
+    "latency_s_mean": 1.3596708441525698,
+    "cost_usd_mean": 0.00031844849999999994
+  },
+  "a_groq_free": {
+    "limits": {
+      "rpm": 30,
+      "rpd": 1000,
+      "tpm": 8000,
+      "tpd": 200000
+    },
+    "cost_usd": 0.0,
+    "binding_limit": "tokens/day",
+    "calendar_days": 9.532199299999998,
+    "calendar_days_rounded_up": 10
+  },
+  "b_groq_developer": {
+    "cost_usd": 0.4884999989999999,
+    "hours_if_unthrottled_sequential": 0.5793708541472339,
+    "tpm_needed_for_that_pace": 54842.24385680269,
+    "note": "Developer-tier limits are not published; check console.groq.com/settings/limits"
+  },
+  "c_ollama_local": {
+    "source_run": "baseline_ollama_dev100__limit20",
+    "source_n": 20,
+    "model": "gpt-oss:20b",
+    "latency_s_mean": 15.457245531491935,
+    "hours": 6.586504068141286,
+    "cost_usd": 0.0,
+    "subset_ex_for_reference": 0.4
+  }
+}

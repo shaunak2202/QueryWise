@@ -83,3 +83,20 @@ recording anything for the question, so it is simply resumed later.
 q518 (card_games, 42 s) and q701 (codebase_community, 234 s, measured without any timeout). Under
 the official metric they score 0 for every system here, so the full-dev ceiling is 1532/1534. We
 keep the official 30 s timeout rather than raising it, and neither question is in `dev_100`.
+
+## Running
+
+**D15. Full-dev runs are planned from measured subset runs.** `scripts/estimate_full_run.py` reads
+a run's `metrics.json` and writes `full_run_estimate.json` beside it. Every configuration gets
+its own estimate, because schema linking and self-correction change tokens and calls per
+question. Groq Developer-tier limits are not published, so option (b) reports cost
+(measured tokens × list price) and the unthrottled sequential time, plus the tokens/minute that
+pace requires.
+
+**D16. Ollama does not report reasoning tokens separately.** For `gpt-oss:20b` via Ollama's
+OpenAI-compatible endpoint, `completion_tokens_details` is absent, so `reasoning_tokens` is logged
+as 0. Its completion counts appear to include the thinking tokens, but that is not verified.
+
+**D17. `--limit` / `--subset` overrides get their own run directory** (`<run_name>__limit3`,
+etc.) unless `--run-name` is given, so a smoke test can never share `results/<run_name>/` with
+the real run. The runner also refuses to resume a directory whose saved config differs.
