@@ -1,0 +1,62 @@
+"""Experiment configuration (one YAML file per experiment under ``configs/``)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DataConfig(_Strict):
+    split: str = "dev"
+    data_dir: Path | None = None  # default: <repo>/data/bird
+    subset: Path | None = None  # JSON id file, e.g. data/subsets/dev_100.json
+    limit: int | None = None
+
+
+class LLMConfig(_Strict):
+    backend: Literal["groq", "ollama"] = "groq"
+    model: str = "openai/gpt-oss-120b"
+    base_url: str | None = None
+    api_key_env: str = "GROQ_API_KEY"
+    temperature: float = 0.0
+    max_tokens: int = 4096
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
+    extra_body: dict[str, Any] = Field(default_factory=dict)
+    request_timeout_s: float = 120.0
+    max_rate_limit_wait_s: float = 300.0
+    # USD per 1M tokens, copied from the provider's price page; used only for cost reporting.
+    price_input_per_mtok: float = 0.0
+    price_output_per_mtok: float = 0.0
+
+
+class AgentConfig(_Strict):
+    strategy: Literal["zero_shot"] = "zero_shot"
+    sample_rows: int = 0  # example rows per table appended to the schema prompt
+
+
+class EvalConfig(_Strict):
+    timeout_s: float = 30.0  # BIRD official default
+
+
+class RunConfig(_Strict):
+    run_name: str
+    description: str = ""
+    data: DataConfig = Field(default_factory=DataConfig)
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+    agent: AgentConfig = Field(default_factory=AgentConfig)
+    eval: EvalConfig = Field(default_factory=EvalConfig)
+
+    @classmethod
+    def from_yaml(cls, path: Path) -> RunConfig:
+        with path.open(encoding="utf-8") as f:
+            return cls.model_validate(yaml.safe_load(f))
+
+    def to_yaml(self) -> str:
+        return yaml.safe_dump(self.model_dump(mode="json"), sort_keys=False)

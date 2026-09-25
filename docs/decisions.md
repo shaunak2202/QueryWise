@@ -39,3 +39,47 @@ execute predicted and gold SQL on the same SQLite DB, correct iff
 `set(predicted_rows) == set(gold_rows)`, with a 30 s default timeout (`func_timeout`) around the
 pair; any error or timeout counts as incorrect. Our scorer is tested against the vendored
 `execute_model` function directly.
+
+**D7. No GitHub remote; lint + tests run in a local pre-commit hook instead of CI.** Per the
+project owner, the repo stays local. `.githooks/pre-commit` (enabled with
+`git config core.hooksPath .githooks`) runs `ruff check`, `ruff format --check` and `pytest` with
+`GROQ_API_KEY` blanked so no test can reach a real API.
+
+**D8. Our executor opens databases read-only; the official evaluator does not.** The official
+`execute_sql` uses a plain `sqlite3.connect(db_path)`, so a generated `DROP`/`DELETE`/`UPDATE`
+would really modify the benchmark database (demonstrated in
+`tests/test_scorer.py::test_official_evaluator_can_mutate_db_but_ours_cannot`). We use
+`mode=ro`, so such a statement errors and scores 0. The only case where scores could differ is a
+data-modifying prediction for a question whose gold result is empty, where the official script
+would compare `[] == []` and score 1. Scoring such an answer 0 is the intended outcome.
+
+**D9. Scoring semantics match the official script.** Pred runs first, then gold, under one shared
+timeout budget (30 s); correct iff `set(pred_rows) == set(gold_rows)`; any error, including a
+UTF-8 decode error under sqlite3's default strict text decoding, scores 0. Only the timeout
+*mechanism* differs (SQLite progress handler instead of `func_timeout` killing a thread).
+Agreement is tested on synthetic edge cases and on 40 real dev questions × 3 predictions each.
+
+**D10. Zero-shot prompt.** A chat version of BIRD's own baseline prompt: raw `CREATE TABLE`
+statements from `sqlite_master` (no sample rows), the evidence line, the question, and the
+instruction "Return only the columns the question asks for", added because BIRD's EX compares
+whole rows, so extra columns score 0. The model must answer in a ```sql block; `extract_sql`
+takes the last block.
+
+**D11. Model: `openai/gpt-oss-120b` on Groq, temperature 0, `reasoning_effort: medium`.**
+It is a reasoning model, and reasoning tokens are billed as output tokens; both are logged.
+Temperature 0 does not guarantee determinism on hosted inference, so a repeat run can differ
+slightly. This is listed as a limitation.
+
+**D12. Latency excludes client-side rate-limit sleeps.** Free-tier throttling reflects our API
+quota, not the agent. Time spent sleeping is logged per attempt (`rate_limit_wait_s`) and
+subtracted.
+
+**D13. LLM failures count as incorrect.** A question whose model call fails permanently is
+recorded with `status: llm_error` and `correct: false`. It stays in the denominator, and
+`--retry-errors` can re-run it. A daily-quota 429 is different: the runner stops without
+recording anything for the question, so it is simply resumed later.
+
+**D14. Two dev gold queries exceed the official 30 s timeout on this machine** (`results/_gold_check/`):
+q518 (card_games, 42 s) and q701 (codebase_community, 234 s, measured without any timeout). Under
+the official metric they score 0 for every system here, so the full-dev ceiling is 1532/1534. We
+keep the official 30 s timeout rather than raising it, and neither question is in `dev_100`.

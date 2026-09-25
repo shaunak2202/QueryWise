@@ -1,0 +1,8 @@
+#!/bin/sh
+# Local stand-in for CI (this repo has no remote): lint, format check and tests must pass to commit.
+set -e
+ROOT="$(git rev-parse --show-toplevel)"
+PY="$ROOT/.venv/bin"
+"$PY/ruff" check "$ROOT"
+"$PY/ruff" format --check "$ROOT"
+GROQ_API_KEY="" "$PY/pytest" -q "$ROOT"
