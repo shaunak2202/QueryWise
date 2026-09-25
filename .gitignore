@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.env
+
+# BIRD data is large and redistributed by its authors; download with scripts/download_bird.py.
+data/raw/
+data/bird/
+# The subset id files ARE committed.
+!data/subsets/
+
+# Embedding / index caches
+.cache/
+
+.DS_Store
