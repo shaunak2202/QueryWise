@@ -69,7 +69,26 @@ EX = execution accuracy under BIRD's official rule. CIs: percentile bootstrap ov
 | `schemalink_dev100` vs `baseline_dev100` | 100 | +3.0 [-4.0, +11.0] | 9 | 6 | 0.607 |
 | `schemalink_nodocs_dev100` vs `baseline_dev100` | 100 | +5.0 [-1.0, +12.0] | 8 | 3 | 0.227 |
 
-**Schema-linking recall**: TBD (sweep predates current linker; rerun)
+**Schema-linking recall** (gold = tables/columns referenced by gold SQL; `results/linking_eval/`; settings chosen on `dev_100`, other 1434 questions held out; linker at commit `3cac381`)
+
+| top-k | signals | split | all gold tables kept | all gold columns kept | column recall (micro) | columns kept (mean, % of schema) |
+|---|---|---|---|---|---|---|
+| 5 | all | dev_100 | 97.0 | 83.0 | 94.2 | 13.3 (24.2%) |
+| 5 | all | dev_heldout_1434 | 90.8 | 77.2 | 91.2 | 13.6 (24.6%) |
+| 10 | all | dev_100 | 98.0 | 90.0 | 97.4 | 18.0 (34.1%) |
+| 10 | all | dev_heldout_1434 | 93.9 | 83.3 | 94.4 | 18.6 (34.2%) |
+| 15 | all | dev_100 | 99.0 | 93.0 | 98.1 | 22.6 (42.8%) |
+| 15 | all | dev_heldout_1434 | 96.1 | 86.6 | 95.9 | 23.1 (41.9%) |
+| 20 | embed | dev_100 | 92.0 | 79.0 | 91.9 | 25.1 (48.2%) |
+| 20 | embed | dev_heldout_1434 | 88.8 | 68.7 | 88.1 | 25.3 (46.6%) |
+| 20 | embed+names | dev_100 | 98.0 | 92.0 | 97.7 | 26.5 (49.8%) |
+| 20 | embed+names | dev_heldout_1434 | 94.8 | 83.8 | 94.4 | 26.8 (48.1%) |
+| 20 | all | dev_100 | 99.0 | 94.0 | 98.6 | 27.0 (50.5%) |
+| 20 | all | dev_heldout_1434 | 96.9 | 88.2 | 96.5 | 27.3 (48.8%) |
+| 30 | all | dev_100 | 99.0 | 98.0 | 99.5 | 34.3 (62.0%) |
+| 30 | all | dev_heldout_1434 | 98.3 | 92.0 | 97.8 | 35.0 (59.4%) |
+
+In `schemalink_dev100`, EX is 52.1% on the 94 questions where every gold column was kept and 16.7% on the 6 where at least one was missed.
 
 **Where linking helps and hurts** (full dev, grouped by whether `schemalink_full` kept every gold column; conditioned on gold, so descriptive only; `scripts/analyze_linking.py`)
 
