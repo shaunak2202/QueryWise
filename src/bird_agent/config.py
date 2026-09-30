@@ -43,6 +43,15 @@ class LinkingConfig(_Strict):
     use_values: bool = True
 
 
+class CorrectionConfig(_Strict):
+    """Execution-guided self-correction (Phase 3)."""
+
+    max_attempts: int = 3  # total LLM generations per question, including the first
+    retry_on_error: bool = True  # SQL error or timeout
+    retry_on_empty: bool = True  # zero rows returned
+    retry_on_all_null: bool = True  # every returned value is NULL (e.g. aggregate over no rows)
+
+
 class AgentConfig(_Strict):
     strategy: Literal["zero_shot"] = "zero_shot"
     # "ddl": raw CREATE TABLE statements from sqlite_master (the Phase 1 baseline).
@@ -52,6 +61,7 @@ class AgentConfig(_Strict):
     descriptions: bool = True  # "annotated" only
     sample_values: bool = True  # "annotated" only
     linking: LinkingConfig | None = None  # None = full schema, no pruning
+    correction: CorrectionConfig | None = None  # None = single attempt
 
 
 class EvalConfig(_Strict):

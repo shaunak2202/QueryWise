@@ -11,12 +11,12 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from bird_agent.config import AgentConfig
+from bird_agent.config import AgentConfig, CorrectionConfig
 from bird_agent.dbdocs import load_column_docs
-from bird_agent.executor import execute_sql
+from bird_agent.executor import ExecResult, execute_sql
 from bird_agent.linker import LinkResult, SchemaLinker
-from bird_agent.llm.base import LLM, Completion
-from bird_agent.prompts import extract_sql, zero_shot_messages
+from bird_agent.llm.base import LLM, Completion, Message
+from bird_agent.prompts import correction_feedback, extract_sql, zero_shot_messages
 from bird_agent.schema import render_annotated, render_schema
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache"
@@ -41,6 +41,27 @@ class Attempt:
     llm_latency_s: float
     rate_limit_wait_s: float
     finish_reason: str | None
+    # Why this attempt would be (or was) retried: "error", "timeout", "empty", "all_null" or None.
+    trigger: str | None = None
+    rows_preview: str = ""
+
+
+def detect_trigger(res: ExecResult, cfg: CorrectionConfig) -> str | None:
+    """Self-correction trigger from the agent's own execution of its SQL (no gold involved)."""
+    if not res.ok:
+        if res.timed_out:
+            return "timeout" if cfg.retry_on_error else None
+        return "error" if cfg.retry_on_error else None
+    if not res.rows:
+        return "empty" if cfg.retry_on_empty else None
+    if cfg.retry_on_all_null and all(v is None for row in res.rows for v in row):
+        return "all_null"
+    return None
+
+
+def _preview(rows: list[tuple], n: int = 5) -> str:
+    text = repr(rows[:n])
+    return text if len(text) <= 300 else text[:297] + "..."
 
 
 @dataclass
@@ -49,12 +70,14 @@ class AgentResult:
     attempts: list[Attempt] = field(default_factory=list)
     wall_s: float = 0.0
     link: LinkResult | None = None
+    final_attempt: int = 1  # 1-based index of the attempt whose SQL is submitted
 
     def to_dict(self) -> dict:
         out: dict = {
             "sql": self.sql,
             "wall_s": self.wall_s,
             "attempts": [asdict(a) for a in self.attempts],
+            "final_attempt": self.final_attempt,
         }
         if self.link is not None:
             out["linked_tables"] = sorted(self.link.tables)
@@ -116,6 +139,9 @@ class Agent:
         res = execute_sql(
             db_path, sql, timeout_s=self.exec_timeout_s, max_rows=AGENT_MAX_ROWS, lenient_text=True
         )
+        # Triggers are always logged (with default settings when correction is off) so that
+        # single-attempt runs also show how often they return errors or empty results.
+        trigger = detect_trigger(res, self.cfg.correction or CorrectionConfig())
         return Attempt(
             index=index,
             sql=sql,
@@ -131,11 +157,51 @@ class Agent:
             llm_latency_s=completion.latency_s,
             rate_limit_wait_s=completion.rate_limit_wait_s,
             finish_reason=completion.finish_reason,
+            trigger=trigger,
+            rows_preview=_preview(res.rows) if res.ok else "",
         )
 
     def answer(self, question: str, evidence: str, db_path: Path) -> AgentResult:
         start = time.perf_counter()
         schema, link = self.build_schema(question, evidence, db_path)
-        completion = self.llm.complete(zero_shot_messages(schema, question, evidence))
-        attempt = self._attempt(1, completion, db_path)
-        return AgentResult(attempt.sql, [attempt], time.perf_counter() - start, link)
+        messages: list[Message] = zero_shot_messages(schema, question, evidence)
+        max_attempts = self.cfg.correction.max_attempts if self.cfg.correction else 1
+
+        attempts: list[Attempt] = []
+        while True:
+            completion = self.llm.complete(messages)
+            attempt = self._attempt(len(attempts) + 1, completion, db_path)
+            attempts.append(attempt)
+            if attempt.trigger is None or len(attempts) >= max_attempts:
+                break
+            if len(attempts) > 1 and attempt.sql == attempts[-2].sql:
+                break  # the model kept its query after feedback; retrying again won't change it
+            messages = [
+                *messages,
+                {"role": "assistant", "content": completion.text},
+                {
+                    "role": "user",
+                    "content": correction_feedback(
+                        attempt.trigger,
+                        attempt.sql,
+                        error=attempt.exec_error,
+                        rows_preview=attempt.rows_preview,
+                        timeout_s=self.exec_timeout_s,
+                    ),
+                },
+            ]
+
+        final = select_final(attempts)
+        return AgentResult(final.sql, attempts, time.perf_counter() - start, link, final.index)
+
+
+def select_final(attempts: list[Attempt]) -> Attempt:
+    """The answer to submit: the last attempt with no trigger; otherwise the last one that at
+    least executed (an empty result beats an error); otherwise the last attempt."""
+    for a in reversed(attempts):
+        if a.trigger is None:
+            return a
+    for a in reversed(attempts):
+        if a.exec_ok:
+            return a
+    return attempts[-1]

@@ -133,3 +133,25 @@ tree. After partial files of the in-progress `baseline_full` run were committed,
 them marked other runs started meanwhile as dirty. `git_state()` now excludes `results/`. The
 one ablation run recorded under the old check (`annotated_plain_dev100`, code at a clean commit)
 was deleted and rerun rather than edited. Results of a run are committed only once it is complete.
+
+## Self-correction (Phase 3)
+
+**D24. Triggers come from the agent's own execution, never from gold:** SQL error, timeout (30 s),
+empty result, or a result whose values are all NULL. Feedback is sent as a follow-up turn in the
+same conversation (the previous answer stays in context) and quotes the SQL plus the error or
+observation. The model is told it may repeat the query if it is confident. If it does, the loop
+stops early.
+
+**D25. The submitted answer is the last attempt with no trigger.** If every attempt triggered, it
+is the last attempt that executed (an empty result beats an error), otherwise the last attempt.
+
+**D26. Fixed / broken are measured against the first attempt of the same run**, scored separately
+after the agent finishes. Comparing with a separate no-correction run would mix in run-to-run
+sampling noise; the first attempt is the exact counterfactual. Empty-result retries can *break*
+correct answers whose gold result really is empty; `scripts/check_gold.py` found 0 such gold
+queries in dev, so this risk is small on BIRD dev.
+
+**D27. Self-correction is stacked on the pre-registered "+ schema linking" configuration**
+(linked schema + docs), even though linking's gain was not significant on dev_100. The results
+table is cumulative by design, and the fixed/broken counts isolate the effect of correction
+within the run anyway.
