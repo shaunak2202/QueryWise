@@ -54,6 +54,14 @@ def _git(*args: str) -> str | None:
         return None
 
 
+def git_state() -> dict[str, Any]:
+    status = _git("status", "--porcelain", "--untracked-files=no")
+    return {
+        "git_commit": _git("rev-parse", "HEAD"),
+        "git_dirty": bool(status) if status is not None else None,
+    }
+
+
 def environment_info(cfg: RunConfig) -> dict[str, Any]:
     versions = {}
     for pkg in _TRACKED_PACKAGES:
@@ -61,7 +69,6 @@ def environment_info(cfg: RunConfig) -> dict[str, Any]:
             versions[pkg] = metadata.version(pkg)
         except metadata.PackageNotFoundError:
             versions[pkg] = None
-    status = _git("status", "--porcelain", "--untracked-files=no")
     return {
         "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "backend": cfg.llm.backend,
@@ -70,8 +77,7 @@ def environment_info(cfg: RunConfig) -> dict[str, Any]:
         "platform": platform.platform(),
         "sqlite": sqlite3.sqlite_version,
         "packages": versions,
-        "git_commit": _git("rev-parse", "HEAD"),
-        "git_dirty": bool(status) if status is not None else None,
+        **git_state(),
     }
 
 

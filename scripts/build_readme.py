@@ -35,8 +35,11 @@ TABLES: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "Iteration subset `dev_100` (60 simple / 30 moderate / 10 challenging)",
         [
-            ("Zero-shot baseline", "baseline_dev100"),
-            ("+ schema linking", "schemalink_dev100"),
+            ("Zero-shot baseline (raw DDL)", "baseline_dev100"),
+            ("ablation: annotated format, no docs", "annotated_plain_dev100"),
+            ("ablation: + BIRD docs, full schema", "annotated_docs_dev100"),
+            ("ablation: linked schema, no docs", "schemalink_nodocs_dev100"),
+            ("+ schema linking (linked + docs)", "schemalink_dev100"),
             ("+ self-correction", "selfcorrect_dev100"),
             ("+ few-shot (train)", "fewshot_dev100"),
         ],
@@ -104,6 +107,51 @@ def gold_check_line() -> str:
     )
 
 
+def pct(x: float | None) -> str:
+    return TBD if x is None else f"{100 * x:.1f}"
+
+
+def linking_section() -> list[str]:
+    """Schema-linking recall: offline sweep (no LLM) plus the end-to-end run's split of EX."""
+    path = RESULTS / "linking_eval" / "linking_sweep.json"
+    if not path.exists():
+        return ["**Schema-linking recall**: TBD"]
+    payload = json.loads(path.read_text())
+    if isinstance(payload, list):  # sweep written before the linker version was recorded
+        return ["**Schema-linking recall**: TBD (sweep predates current linker; rerun)"]
+    lines = [
+        "**Schema-linking recall** (gold = tables/columns referenced by gold SQL; "
+        "`results/linking_eval/`; settings chosen on `dev_100`, other 1434 questions held out; "
+        f"linker at commit `{str(payload.get('git_commit'))[:7]}`"
+        f"{', dirty tree†' if payload.get('git_dirty') else ''})",
+        "",
+        "| top-k | signals | split | all gold tables kept | all gold columns kept "
+        "| column recall (micro) | columns kept (mean, % of schema) |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for e in payload["sweep"]:
+        if e["signals"] != "all" and e["top_k"] != 20:
+            continue
+        for split in ("dev_100", "dev_heldout_1434"):
+            m = e[split]
+            lines.append(
+                f"| {e['top_k']} | {e['signals']} | {split} | {pct(m['table_recall_all_kept'])} "
+                f"| {pct(m['column_recall_all_kept'])} | {pct(m['column_recall_micro'])} "
+                f"| {m['kept_columns_mean']:.1f} ({pct(m['kept_fraction_mean'])}%) |"
+            )
+    run = load_metrics("schemalink_dev100")
+    sl = run.get("schema_linking") if run else None
+    if sl:
+        full, miss = sl["ex_when_all_gold_columns_kept"], sl["ex_when_some_gold_column_missed"]
+        lines += [
+            "",
+            f"In `schemalink_dev100`, EX is {pct(full['ex'])}% on the {full['n']} questions where "
+            f"every gold column was kept and {pct(miss['ex'])}% on the {miss['n']} where at least "
+            "one was missed.",
+        ]
+    return lines
+
+
 def render() -> str:
     header = (
         "| Configuration | EX % [95% CI] | simple | moderate | challenging "
@@ -119,6 +167,7 @@ def render() -> str:
         "questions and are very noisy. Latency excludes client-side rate-limit waits. "
         "† = dirty git tree or resumed across commits/models (see the run's `env.json`).",
     ]
+    parts += ["", *linking_section()]
     if line := gold_check_line():
         parts += ["", line]
     return "\n".join(parts)

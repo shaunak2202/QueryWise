@@ -19,10 +19,13 @@ import numpy as np
 from bird_agent.data import PROJECT_ROOT, BirdSplit, load_examples, load_id_file
 from bird_agent.embed import build_embedder
 from bird_agent.linker import SchemaLinker
+from bird_agent.run import git_state
 from bird_agent.sql_items import sql_items
 
 SUBSET = PROJECT_ROOT / "data" / "subsets" / "dev_100.json"
 OUT = PROJECT_ROOT / "results" / "linking_eval"
+DEFAULT_TOP_K = [5, 10, 15, 20, 30]
+DEFAULT_SIGNALS = ["embed", "embed+names", "all"]
 
 
 def evaluate(linker: SchemaLinker, examples, split: BirdSplit) -> list[dict]:
@@ -71,8 +74,8 @@ def summarise(rows: list[dict]) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--embedder", default="BAAI/bge-small-en-v1.5")
-    parser.add_argument("--top-k", type=int, nargs="+", default=[5, 10, 15, 20, 30])
-    parser.add_argument("--signals", nargs="+", default=["embed", "embed+names", "all"])
+    parser.add_argument("--top-k", type=int, nargs="+", default=DEFAULT_TOP_K)
+    parser.add_argument("--signals", nargs="+", default=DEFAULT_SIGNALS)
     args = parser.parse_args()
 
     split = BirdSplit.locate("dev")
@@ -106,7 +109,10 @@ def main() -> int:
         tag = f"k{k}_{variant.replace('+', '_')}"
         with (OUT / f"per_question_{tag}.jsonl").open("w") as f:
             f.writelines(json.dumps(r) + "\n" for r in rows)
-    (OUT / "linking_sweep.json").write_text(json.dumps(sweep, indent=2) + "\n")
+    full_sweep = args.top_k == DEFAULT_TOP_K and args.signals == DEFAULT_SIGNALS
+    name = "linking_sweep.json" if full_sweep else "linking_sweep_partial.json"
+    payload = {**git_state(), "embedder": args.embedder, "sweep": sweep}
+    (OUT / name).write_text(json.dumps(payload, indent=2) + "\n")
     return 0
 
 
