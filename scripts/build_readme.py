@@ -26,8 +26,11 @@ TABLES: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "Full BIRD dev (1534 questions)",
         [
-            ("Zero-shot baseline", "baseline_full"),
-            ("+ schema linking", "schemalink_full"),
+            ("Zero-shot baseline (raw DDL)", "baseline_full"),
+            ("ablation: annotated format, no docs", "annotated_plain_full"),
+            ("ablation: + BIRD docs, full schema", "annotated_docs_full"),
+            ("ablation: linked schema, no docs", "schemalink_nodocs_full"),
+            ("+ schema linking (linked + docs)", "schemalink_full"),
             ("+ self-correction", "selfcorrect_full"),
             ("+ few-shot (train)", "fewshot_full"),
         ],
@@ -152,6 +155,49 @@ def linking_section() -> list[str]:
     return lines
 
 
+def comparisons_section() -> list[str]:
+    """Paired comparisons (scripts/compare_runs.py) against each table's baseline."""
+    lines = [
+        "**Paired comparisons vs. the zero-shot baseline** (same questions; paired bootstrap 95% "
+        "CI of the EX difference; exact McNemar test; `results/comparisons/`)",
+        "",
+        "| comparison | n | EX diff (pts) [95% CI] | fixed | broken | McNemar p |",
+        "|---|---|---|---|---|---|",
+    ]
+    found = False
+    for base in ("baseline_full", "baseline_dev100"):
+        for path in sorted((RESULTS / "comparisons").glob(f"{base}__vs__*.json")):
+            c = json.loads(path.read_text())
+            lo, hi = c["diff_ci95_paired_bootstrap"]
+            lines.append(
+                f"| `{c['other']}` vs `{c['base']}` | {c['n_common']} | {100 * c['diff']:+.1f} "
+                f"[{100 * lo:+.1f}, {100 * hi:+.1f}] | {c['fixed']} | {c['broken']} "
+                f"| {c['mcnemar_exact_p']:.3f} |"
+            )
+            found = True
+    return lines if found else ["**Paired comparisons**: TBD"]
+
+
+def linking_split_section() -> list[str]:
+    path = RESULTS / "comparisons" / "linking_recall_split.json"
+    if not path.exists():
+        return []
+    d = json.loads(path.read_text())
+    runs = list(next(iter(d["groups"].values()))["ex"])
+    lines = [
+        f"**Where linking helps and hurts** (full dev, grouped by whether `{d['grouped_by']}` kept "
+        "every gold column; conditioned on gold, so descriptive only; "
+        "`scripts/analyze_linking.py`)",
+        "",
+        "| group | n | " + " | ".join(f"EX `{r}`" for r in runs) + " |",
+        "|---|---|" + "---|" * len(runs),
+    ]
+    for gname, g in d["groups"].items():
+        cells = " | ".join(pct(g["ex"][r]) for r in runs)
+        lines.append(f"| {gname.replace('_', ' ')} | {g['n']} | {cells} |")
+    return lines
+
+
 CORRECTION_RUNS = ["selfcorrect_dev100", "selfcorrect_full"]
 
 
@@ -194,7 +240,10 @@ def render() -> str:
         "questions and are very noisy. Latency excludes client-side rate-limit waits. "
         "† = dirty git tree or resumed across commits/models (see the run's `env.json`).",
     ]
+    parts += ["", *comparisons_section()]
     parts += ["", *linking_section()]
+    if split := linking_split_section():
+        parts += ["", *split]
     parts += ["", *correction_section()]
     if line := gold_check_line():
         parts += ["", line]

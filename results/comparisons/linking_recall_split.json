@@ -1,0 +1,22 @@
+{
+  "grouped_by": "schemalink_full",
+  "reference": "baseline_full",
+  "groups": {
+    "all_gold_columns_kept": {
+      "n": 1359,
+      "ex": {
+        "baseline_full": 0.5548197203826343,
+        "schemalink_full": 0.5813097866077999,
+        "schemalink_nodocs_full": 0.5768947755702722
+      }
+    },
+    "some_gold_column_missed": {
+      "n": 175,
+      "ex": {
+        "baseline_full": 0.4,
+        "schemalink_full": 0.18285714285714286,
+        "schemalink_nodocs_full": 0.14857142857142858
+      }
+    }
+  }
+}
