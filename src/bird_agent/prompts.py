@@ -46,3 +46,41 @@ def extract_sql(text: str) -> str:
         m = re.search(r"\b(WITH|SELECT)\b", text, re.IGNORECASE)
         sql = text[m.start() :] if m else text
     return sql.strip().rstrip(";").strip()
+
+
+FEEDBACK_SUFFIX = (
+    "Answer with exactly one corrected SQLite SELECT statement in a ```sql code block. If you are "
+    "confident the previous query is already correct, repeat it unchanged."
+)
+
+
+def correction_feedback(
+    trigger: str, sql: str, *, error: str | None, rows_preview: str, timeout_s: float
+) -> str:
+    """Feedback shown to the model after an attempt tripped a self-correction trigger.
+
+    Uses only what the agent can observe by executing its own SQL; never gold SQL or results.
+    """
+    head = f"I executed your query:\n```sql\n{sql}\n```\n"
+    if trigger == "error":
+        body = f"It failed with this error:\n{error}\n"
+    elif trigger == "timeout":
+        body = (
+            f"It did not finish within {timeout_s:g} seconds. Rewrite it so it runs efficiently "
+            "(avoid unnecessary cross joins, correlated subqueries and repeated scans).\n"
+        )
+    elif trigger == "empty":
+        body = (
+            "It ran but returned no rows. Check that filter values match how the data is stored "
+            "(spelling, capitalisation, date and number formats; see the example values in the "
+            "schema), and that joins and conditions are not too restrictive.\n"
+        )
+    elif trigger == "all_null":
+        body = (
+            f"It returned only NULL values: {rows_preview}\n"
+            "This often means an aggregate over no matching rows, the wrong column, or a filter or "
+            "join that matches nothing.\n"
+        )
+    else:
+        raise ValueError(f"unknown trigger {trigger!r}")
+    return head + body + FEEDBACK_SUFFIX

@@ -170,6 +170,15 @@ def process_example(ex: BirdExample, split: BirdSplit, agent: Agent, timeout_s: 
         }
 
     score = score_prediction(db_path, result.sql, ex.gold_sql, timeout_s=timeout_s)
+    # Counterfactual without self-correction: the first attempt of the same run, scored
+    # separately. This is what "fixed" / "broken" in metrics.json are measured against.
+    first_sql = result.attempts[0].sql
+    if first_sql == result.sql:
+        first_correct = score.correct
+    else:
+        first_correct = score_prediction(
+            db_path, first_sql, ex.gold_sql, timeout_s=timeout_s
+        ).correct
     last = result.attempts[-1]
     agent_out = result.to_dict()
     extra = {
@@ -186,6 +195,8 @@ def process_example(ex: BirdExample, split: BirdSplit, agent: Agent, timeout_s: 
         "status": "done",
         "pred_sql": result.sql,
         "correct": score.correct,
+        "first_attempt_correct": first_correct,
+        "final_attempt": agent_out["final_attempt"],
         # Execution error of the final SQL (as scored), else the agent's last execution error.
         "error_trace": score.pred_error or last.exec_error,
         "gold_error": score.gold_error,

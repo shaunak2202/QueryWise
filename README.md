@@ -54,6 +54,13 @@ EX = execution accuracy under BIRD's official rule. CIs: percentile bootstrap ov
 
 **Schema-linking recall**: TBD (sweep predates current linker; rerun)
 
+**Self-correction** (retry on error / timeout / empty / all-NULL result, up to 3 attempts; *fixed* = first attempt wrong, final right; *broken* = the reverse)
+
+| run | first-attempt EX | final EX | questions retried | fixed | broken | net |
+|---|---|---|---|---|---|---|
+| `selfcorrect_dev100` | TBD | TBD | TBD | TBD | TBD | TBD |
+| `selfcorrect_full` | TBD | TBD | TBD | TBD | TBD | TBD |
+
 Gold-SQL check (`results/_gold_check/`): of 1534 gold queries, 0 error and 2 exceed the official 30 s timeout (q518, q701); those questions score 0 for every configuration.
 <!-- RESULTS:END -->
 

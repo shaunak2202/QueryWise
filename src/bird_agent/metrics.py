@@ -89,6 +89,7 @@ def compute_metrics(
     linked = [p for p in scored if "linking_eval" in p]
     return {
         "schema_linking": linking_summary(linked) if linked else None,
+        "self_correction": correction_summary(scored),
         "n_expected": len(expected_ids),
         "n_done": len(done),
         "complete": len(done) == len(expected_ids),
@@ -120,6 +121,38 @@ def compute_metrics(
             "seed": BOOTSTRAP_SEED,
             "method": "percentile",
         },
+    }
+
+
+def correction_summary(preds: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Effect of retries, measured against each question's own first attempt."""
+    preds = [p for p in preds if "first_attempt_correct" in p]
+    if not preds:
+        return None
+    first_triggers: dict[str, int] = {}
+    for p in preds:
+        t = p["attempts"][0].get("trigger")
+        if t:
+            first_triggers[t] = first_triggers.get(t, 0) + 1
+    retried = [p for p in preds if len(p["attempts"]) > 1]
+    fixed = [p["question_id"] for p in preds if p["correct"] and not p["first_attempt_correct"]]
+    broken = [p["question_id"] for p in preds if not p["correct"] and p["first_attempt_correct"]]
+    return {
+        "n": len(preds),
+        "first_attempt": accuracy_block([p["first_attempt_correct"] for p in preds]),
+        "first_attempt_triggers": first_triggers,
+        "n_retried": len(retried),
+        "attempts_mean": float(np.mean([len(p["attempts"]) for p in preds])),
+        "fixed": len(fixed),
+        "broken": len(broken),
+        "net": len(fixed) - len(broken),
+        "fixed_ids": fixed,
+        "broken_ids": broken,
+        "final_still_triggered": sum(
+            1
+            for p in preds
+            if p["attempts"][(p.get("final_attempt") or len(p["attempts"])) - 1].get("trigger")
+        ),
     }
 
 

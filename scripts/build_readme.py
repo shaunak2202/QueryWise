@@ -152,6 +152,33 @@ def linking_section() -> list[str]:
     return lines
 
 
+CORRECTION_RUNS = ["selfcorrect_dev100", "selfcorrect_full"]
+
+
+def correction_section() -> list[str]:
+    """Fixed vs broken by self-correction, against each question's own first attempt."""
+    lines = [
+        "**Self-correction** (retry on error / timeout / empty / all-NULL result, up to 3 "
+        "attempts; *fixed* = first attempt wrong, final right; *broken* = the reverse)",
+        "",
+        "| run | first-attempt EX | final EX | questions retried | fixed | broken | net |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for run_name in CORRECTION_RUNS:
+        m = load_metrics(run_name)
+        sc = m.get("self_correction") if m else None
+        if not sc:
+            lines.append(f"| `{run_name}` | {' | '.join([TBD] * 6)} |")
+            continue
+        partial = "" if m["complete"] else f" (partial: {m['n_done']}/{m['n_expected']})"
+        lines.append(
+            f"| `{run_name}`{partial} | {fmt_acc(sc['first_attempt'])} | {fmt_acc(m['overall'])} "
+            f"| {sc['n_retried']} / {sc['n']} | {sc['fixed']} | {sc['broken']} "
+            f"| {sc['net']:+d} |"
+        )
+    return lines
+
+
 def render() -> str:
     header = (
         "| Configuration | EX % [95% CI] | simple | moderate | challenging "
@@ -168,6 +195,7 @@ def render() -> str:
         "† = dirty git tree or resumed across commits/models (see the run's `env.json`).",
     ]
     parts += ["", *linking_section()]
+    parts += ["", *correction_section()]
     if line := gold_check_line():
         parts += ["", line]
     return "\n".join(parts)

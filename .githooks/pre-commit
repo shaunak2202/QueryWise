@@ -5,5 +5,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 PY="$ROOT/.venv/bin"
 "$PY/ruff" check "$ROOT"
 "$PY/ruff" format --check "$ROOT"
-GROQ_API_KEY="" "$PY/pytest" -q "$ROOT"
-"$PY/python" "$ROOT/scripts/build_readme.py" --check
+# PYTHONPATH makes pytest import this checkout's src/ (the venv's editable install may point
+# at a different worktree).
+GROQ_API_KEY="" PYTHONPATH="$ROOT/src" "$PY/pytest" -q "$ROOT"
+PYTHONPATH="$ROOT/src" "$PY/python" "$ROOT/scripts/build_readme.py" --check
