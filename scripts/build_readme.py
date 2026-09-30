@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 RESULTS = ROOT / "results"
 START, END = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
+TUNING_SUBSET = ROOT / "data" / "subsets" / "dev_100.json"
 
 # (row label, run_name) per table. Add a row here when a new configuration is introduced.
 TABLES: list[tuple[str, list[tuple[str, str]]]] = [
@@ -114,14 +115,33 @@ def pct(x: float | None) -> str:
     return TBD if x is None else f"{100 * x:.1f}"
 
 
+def recall_summary(rows: list[dict]) -> dict[str, float]:
+    """Recall over per-question linking rows (same definitions as scripts/eval_linking.py)."""
+    n = len(rows)
+    gold_c = sum(len(r["gold_columns"]) for r in rows)
+    return {
+        "table_recall_all_kept": sum(not r["missed_tables"] for r in rows) / n,
+        "column_recall_all_kept": sum(not r["missed_columns"] for r in rows) / n,
+        "column_recall_micro": 1 - sum(len(r["missed_columns"]) for r in rows) / gold_c,
+        "kept_columns_mean": sum(r["n_kept_columns"] for r in rows) / n,
+        "kept_fraction_mean": sum(r["n_kept_columns"] / r["n_schema_columns"] for r in rows) / n,
+    }
+
+
 def linking_section() -> list[str]:
-    """Schema-linking recall: offline sweep (no LLM) plus the end-to-end run's split of EX."""
+    """Schema-linking recall: offline sweep (no LLM) plus the end-to-end run's split of EX.
+
+    Numbers are computed from the per-question files, not copied from linking_sweep.json (which
+    supplies only the linker commit), so the table always matches the data committed beside it.
+    Any disagreement with the sweep's own summaries is flagged.
+    """
     path = RESULTS / "linking_eval" / "linking_sweep.json"
     if not path.exists():
         return ["**Schema-linking recall**: TBD"]
     payload = json.loads(path.read_text())
     if isinstance(payload, list):  # sweep written before the linker version was recorded
         return ["**Schema-linking recall**: TBD (sweep predates current linker; rerun)"]
+    tune_ids = {int(q) for q in json.loads(TUNING_SUBSET.read_text())["question_ids"]}
     lines = [
         "**Schema-linking recall** (gold = tables/columns referenced by gold SQL; "
         "`results/linking_eval/`; settings chosen on `dev_100`, other 1434 questions held out; "
@@ -132,16 +152,33 @@ def linking_section() -> list[str]:
         "| column recall (micro) | columns kept (mean, % of schema) |",
         "|---|---|---|---|---|---|---|",
     ]
+    stale = []
     for e in payload["sweep"]:
         if e["signals"] != "all" and e["top_k"] != 20:
             continue
-        for split in ("dev_100", "dev_heldout_1434"):
-            m = e[split]
+        tag = f"k{e['top_k']}_{e['signals'].replace('+', '_')}"
+        pq = RESULTS / "linking_eval" / f"per_question_{tag}.jsonl"
+        rows = [json.loads(line) for line in pq.read_text().splitlines() if line.strip()]
+        splits = {
+            "dev_100": [r for r in rows if r["question_id"] in tune_ids],
+            "dev_heldout_1434": [r for r in rows if r["question_id"] not in tune_ids],
+        }
+        for split, split_rows in splits.items():
+            m = recall_summary(split_rows)
+            if any(abs(v - e[split][k]) > 1e-9 for k, v in m.items()):
+                stale.append(f"{tag}/{split}")
             lines.append(
                 f"| {e['top_k']} | {e['signals']} | {split} | {pct(m['table_recall_all_kept'])} "
                 f"| {pct(m['column_recall_all_kept'])} | {pct(m['column_recall_micro'])} "
                 f"| {m['kept_columns_mean']:.1f} ({pct(m['kept_fraction_mean'])}%) |"
             )
+    if stale:
+        lines += [
+            "",
+            "⚠ Per-question files disagree with `linking_sweep.json` for "
+            f"{', '.join(stale)}; they come from different linker runs. Rerun "
+            "`scripts/eval_linking.py`.",
+        ]
     run = load_metrics("schemalink_dev100")
     sl = run.get("schema_linking") if run else None
     if sl:

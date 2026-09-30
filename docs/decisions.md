@@ -186,3 +186,15 @@ and which gold columns linking missed. `spotcheck` writes a CSV sample, proporti
 at least 3 per category. `report` computes category counts, the share checked by a human, and
 human–LLM agreement. The labeller may see gold because labelling happens after scoring and never
 feeds predictions.
+
+## Housekeeping
+
+**D33. The committed per-question linking files were stale, not nondeterministic.** Commit
+`e2f3dfc` reran the recall sweep but committed only `linking_sweep.json`, leaving the rewritten
+`per_question_k{5,10,15,30}_all.jsonl` uncommitted. The committed copies dated from `af40732`,
+before the value-matching fix `feb964d`. Two k=5 runs of the `e2f3dfc` linker (cold and warm cache)
+were byte-identical to each other and to the uncommitted files, and those files reproduce every
+summary in `linking_sweep.json`, so the uncommitted files were committed. No published number
+changed: the README table came from `linking_sweep.json`, and linked EX runs used post-`feb964d`
+code. `build_readme.py` now computes the recall table from the per-question files and flags any
+disagreement with the sweep's summaries.

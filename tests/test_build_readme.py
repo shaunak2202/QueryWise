@@ -40,3 +40,45 @@ def test_numbers_come_from_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     line = build_readme.row("Baseline", "r")
     assert "25.0 [0.0, 75.0]" in line and "partial: 4/5" in line and "env inconsistent" in line
     assert "1,500" in line and "0.00030" in line
+
+
+def test_recall_table_is_computed_from_per_question_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(build_readme, "RESULTS", tmp_path)
+    subset = tmp_path / "dev_100.json"
+    subset.write_text(json.dumps({"question_ids": [1]}))
+    monkeypatch.setattr(build_readme, "TUNING_SUBSET", subset)
+    le = tmp_path / "linking_eval"
+    le.mkdir()
+
+    def row(qid: int, missed: list[str]) -> str:
+        return json.dumps(
+            {
+                "question_id": qid,
+                "gold_tables": ["t"],
+                "gold_columns": ["t.a", "t.b"],
+                "missed_tables": [],
+                "missed_columns": missed,
+                "n_kept_columns": 5,
+                "n_schema_columns": 10,
+            }
+        )
+
+    (le / "per_question_k5_all.jsonl").write_text(row(1, []) + "\n" + row(2, ["t.b"]) + "\n")
+    summary = {
+        "table_recall_all_kept": 1.0,
+        "column_recall_all_kept": 1.0,
+        "column_recall_micro": 1.0,
+        "kept_columns_mean": 5.0,
+        "kept_fraction_mean": 0.5,
+    }
+    sweep = {"git_commit": "abc1234", "git_dirty": False, "sweep": [{"top_k": 5, "signals": "all"}]}
+    sweep["sweep"][0] |= {"dev_100": summary, "dev_heldout_1434": summary}
+    (le / "linking_sweep.json").write_text(json.dumps(sweep))
+
+    text = "\n".join(build_readme.linking_section())
+    assert "| 5 | all | dev_heldout_1434 | 100.0 | 0.0 | 50.0 |" in text  # from the file
+    # The sweep's held-out summary (100% columns) disagrees with the file, so it is flagged.
+    assert "disagree" in text and "k5_all/dev_heldout_1434" in text
+    assert "k5_all/dev_100" not in text
