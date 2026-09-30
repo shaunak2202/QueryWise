@@ -16,3 +16,6 @@ data/bird/
 .cache/
 
 .DS_Store
+
+# Regenerable by scripts/eval_linking.py (6+ MB); the summary linking_sweep.json is committed.
+results/linking_eval/per_question_*.jsonl
