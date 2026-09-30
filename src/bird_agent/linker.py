@@ -158,8 +158,14 @@ class SchemaLinker:
                     result.add(d.key, "name")
 
         if self.use_values:
+            # Single words must match the stored value's case exactly ("free" in "eligible free
+            # rate" must not match a surname 'Free'); multi-word phrases match case-insensitively
+            # ("Directly Funded" -> 'Directly funded').
+            raw_words = {w.strip(".'") for w in re.findall(r"[\w\-\.&/+']+", text)}
             for phrase in candidate_phrases(text):
                 hits = values.get(phrase)
+                if hits and " " not in phrase:
+                    hits = [h for h in hits if h[1] in raw_words or f"'{h[1]}'" in text]
                 if hits and len(hits) <= MAX_COLUMNS_PER_VALUE:
                     for key, stored in hits:
                         result.add(key, "value")

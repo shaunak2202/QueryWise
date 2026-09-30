@@ -134,6 +134,13 @@ def test_value_match_finds_column_with_stored_casing(school_db: Path, tmp_path: 
     assert link.matched_values["schools.fundingtype"] == ["Directly funded"]
 
 
+def test_single_word_value_match_is_case_sensitive(school_db: Path, tmp_path: Path) -> None:
+    linker = make_linker(tmp_path, top_k=1, use_names=False)
+    ddir = school_db.parent / "database_description"
+    assert "schools.name" not in linker.link("an oak tree", "", school_db, ddir).matched_values
+    assert linker.link("school Oak", "", school_db, ddir).matched_values["schools.name"] == ["Oak"]
+
+
 def test_name_mention_and_structural_keys(school_db: Path, tmp_path: Path) -> None:
     linker = make_linker(tmp_path, top_k=1, use_values=False)
     # "County" (schools) and "AvgMath" (scores) are named, so both tables are kept by `name`.
