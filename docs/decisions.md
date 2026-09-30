@@ -187,6 +187,14 @@ at least 3 per category. `report` computes category counts, the share checked by
 human–LLM agreement. The labeller may see gold because labelling happens after scoring and never
 feeds predictions.
 
+**D32. Labelling cost is recorded; the first labelling pass is an estimate.** Every label now stores
+the labelling call's prompt, completion and reasoning tokens, and `cost.json` totals them at the
+run's configured prices (the same formula as run metrics). The 670 `selfcorrect_full` labels were
+written before this and have no usage. `calibrate-cost` re-sent 20 randomly sampled cases (seed 0)
+to the same model without changing any label, and scaled prompt tokens by each case's prompt length
+and completion tokens by the sample mean. That figure is stored under `estimated`
+(`is_estimate: true`), never added to `measured`.
+
 ## Housekeeping
 
 **D33. The committed per-question linking files were stale, not nondeterministic.** Commit

@@ -67,6 +67,10 @@ class ErrorLabel:
     category: str
     explanation: str
     raw: str
+    # Measured usage of the labelling call (absent on labels written before usage was recorded).
+    prompt_tokens: int = 0
+    completion_tokens: int = 0  # includes reasoning tokens
+    reasoning_tokens: int = 0
 
 
 def _preview(db: Path, sql: str | None, n: int = 5) -> tuple[str, str | None]:
@@ -143,7 +147,75 @@ def parse_label(question_id: int, text: str) -> ErrorLabel:
 
 
 def label_case(llm: LLM, case: ErrorCase) -> ErrorLabel:
-    return parse_label(case.question_id, llm.complete(labeller_messages(case)).text)
+    completion = llm.complete(labeller_messages(case))
+    label = parse_label(case.question_id, completion.text)
+    label.prompt_tokens = completion.prompt_tokens
+    label.completion_tokens = completion.completion_tokens
+    label.reasoning_tokens = completion.reasoning_tokens
+    return label
+
+
+def call_cost(
+    prompt_tokens: int, completion_tokens: int, price_in: float, price_out: float
+) -> float:
+    """USD for one call, priced exactly as run metrics price it (per million tokens)."""
+    return (prompt_tokens * price_in + completion_tokens * price_out) / 1e6
+
+
+def prompt_chars(case: ErrorCase) -> int:
+    return sum(len(m["content"]) for m in labeller_messages(case))
+
+
+def cost_summary(
+    labels: list[dict],
+    cases: dict[int, ErrorCase],
+    *,
+    price_in: float,
+    price_out: float,
+    calibration: dict | None = None,
+) -> dict:
+    """Token usage and cost of labelling a run.
+
+    Labels that recorded usage are summed as ``measured``. Labels written before usage was
+    recorded are reported separately as ``estimated``, and only when a ``calibration`` (measured
+    tokens per prompt character and completion tokens per call, from re-sending a sample of the
+    same cases to the same model) is available; the two are never merged into one number.
+    """
+    measured = [r for r in labels if "prompt_tokens" in r]
+    unmeasured = [r for r in labels if "prompt_tokens" not in r]
+    pt = sum(r["prompt_tokens"] for r in measured)
+    ct = sum(r["completion_tokens"] for r in measured)
+    out: dict = {
+        "price_input_per_mtok": price_in,
+        "price_output_per_mtok": price_out,
+        "measured": {
+            "n_calls": len(measured),
+            "prompt_tokens": pt,
+            "completion_tokens": ct,
+            "reasoning_tokens": sum(r["reasoning_tokens"] for r in measured),
+            "cost_usd": call_cost(pt, ct, price_in, price_out),
+        },
+        "estimated": None,
+    }
+    if unmeasured:
+        est: dict = {"n_calls": len(unmeasured), "is_estimate": True}
+        if calibration is None:
+            est["note"] = "no usage recorded; run `error_analysis.py calibrate-cost` to estimate"
+        else:
+            e_pt = round(
+                calibration["prompt_tokens_per_char"]
+                * sum(prompt_chars(cases[r["question_id"]]) for r in unmeasured)
+            )
+            e_ct = round(calibration["completion_tokens_per_call_mean"] * len(unmeasured))
+            est |= {
+                "prompt_tokens": e_pt,
+                "completion_tokens": e_ct,
+                "cost_usd": call_cost(e_pt, e_ct, price_in, price_out),
+                "method": calibration["method"],
+                "calibration": calibration,
+            }
+        out["estimated"] = est
+    return out
 
 
 def to_json(obj: ErrorCase | ErrorLabel) -> str:

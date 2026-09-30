@@ -4,9 +4,13 @@
     python scripts/error_analysis.py spotcheck --run selfcorrect_full --n 60
     #   -> fill the `human_label` column of docs/error_analysis/<run>_spotcheck.csv
     python scripts/error_analysis.py report    --run selfcorrect_full
+    python scripts/error_analysis.py calibrate-cost --run selfcorrect_full   # see below
 
 Outputs go to results/error_analysis/<run>/. The labeller uses the run's own LLM config unless
---model is given, and every label records which model produced it.
+--model is given, and every label records which model produced it and its token usage;
+cost.json totals them at the run's prices. Labels written before usage was recorded have no
+usage: `calibrate-cost` re-sends a random sample of those cases to the same model (labels are
+not changed) and writes an *estimate* for them to cost.json, kept apart from measured usage.
 """
 
 from __future__ import annotations
@@ -23,7 +27,16 @@ from dotenv import load_dotenv
 
 from bird_agent.config import RunConfig
 from bird_agent.data import PROJECT_ROOT
-from bird_agent.error_analysis import CATEGORIES, build_case, label_case, to_json
+from bird_agent.error_analysis import (
+    CATEGORIES,
+    ErrorCase,
+    build_case,
+    cost_summary,
+    label_case,
+    labeller_messages,
+    prompt_chars,
+    to_json,
+)
 from bird_agent.llm import RateLimitExhausted, build_llm
 from bird_agent.metrics import read_predictions
 from bird_agent.run import git_state, resolve_examples
@@ -57,6 +70,23 @@ def read_jsonl(path: Path) -> list[dict]:
     return read_predictions(path)
 
 
+def write_cost(run: str) -> dict:
+    """(Re)write results/error_analysis/<run>/cost.json from the labels and any calibration."""
+    cfg = RunConfig.from_yaml(RESULTS / run / "config.yaml")
+    d = out_dir(run)
+    cases = {c["question_id"]: ErrorCase(**c) for c in read_jsonl(d / "cases.jsonl")}
+    calib_path = d / "cost_calibration.json"
+    summary = cost_summary(
+        read_jsonl(d / "labels.jsonl"),
+        cases,
+        price_in=cfg.llm.price_input_per_mtok,
+        price_out=cfg.llm.price_output_per_mtok,
+        calibration=json.loads(calib_path.read_text()) if calib_path.exists() else None,
+    )
+    (d / "cost.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
 def cmd_label(args: argparse.Namespace) -> int:
     load_dotenv(PROJECT_ROOT / ".env")
     cfg = RunConfig.from_yaml(RESULTS / args.run / "config.yaml")
@@ -88,6 +118,9 @@ def cmd_label(args: argparse.Namespace) -> int:
             try:
                 label = label_case(llm, case)
             except RateLimitExhausted as exc:
+                cases_out.close()
+                labels_out.close()
+                write_cost(args.run)
                 print(f"Stopped: {exc}. Rerun to resume.")
                 return 3
             cases_out.write(to_json(case) + "\n")
@@ -97,6 +130,51 @@ def cmd_label(args: argparse.Namespace) -> int:
             cases_out.flush()
             labels_out.flush()
             print(f"  [{i}/{len(todo)}] q{ex.question_id}: {label.category}", flush=True)
+    cost = write_cost(args.run)["measured"]
+    print(f"measured labelling cost: ${cost['cost_usd']:.4f} over {cost['n_calls']} calls")
+    return 0
+
+
+def cmd_calibrate_cost(args: argparse.Namespace) -> int:
+    """Estimate usage of labels written before usage was recorded, from a re-sent sample."""
+    load_dotenv(PROJECT_ROOT / ".env")
+    d = out_dir(args.run)
+    meta = json.loads((d / "meta.json").read_text())
+    cfg = RunConfig.from_yaml(RESULTS / args.run / "config.yaml")
+    llm = build_llm(cfg.llm.model_copy(update={"model": meta["labeller_model"]}))
+    cases = {c["question_id"]: ErrorCase(**c) for c in read_jsonl(d / "cases.jsonl")}
+    unmeasured = [
+        r["question_id"] for r in read_jsonl(d / "labels.jsonl") if "prompt_tokens" not in r
+    ]
+    if not unmeasured:
+        print("every label has measured usage; nothing to estimate")
+        return 0
+    sample = random.Random(args.seed).sample(unmeasured, min(args.n, len(unmeasured)))
+    pts, cts, chars = [], [], []
+    for q in sample:
+        try:
+            c = llm.complete(labeller_messages(cases[q]))
+        except RateLimitExhausted as exc:
+            print(f"Stopped: {exc}")
+            return 3
+        pts.append(c.prompt_tokens)
+        cts.append(c.completion_tokens)
+        chars.append(prompt_chars(cases[q]))
+    calibration = {
+        "method": (
+            f"re-sent {len(sample)} randomly sampled labelled cases (seed {args.seed}) to "
+            f"{meta['labeller_model']}; prompt tokens scaled by each case's prompt length in "
+            "characters, completion tokens = sample mean per call. Estimate, not measured usage."
+        ),
+        "sample_question_ids": sample,
+        "prompt_tokens_per_char": sum(pts) / sum(chars),
+        "completion_tokens_per_call_mean": sum(cts) / len(cts),
+        "sample_prompt_tokens": pts,
+        "sample_completion_tokens": cts,
+        **git_state(),
+    }
+    (d / "cost_calibration.json").write_text(json.dumps(calibration, indent=2) + "\n")
+    print(json.dumps(write_cost(args.run), indent=2))
     return 0
 
 
@@ -183,6 +261,7 @@ def cmd_report(args: argparse.Namespace) -> int:
         "share_human_checked": len(human) / len(rows) if rows else 0.0,
         "human_llm_agreement": len(agree) / len(human) if human else None,
         "human_category_counts_on_checked": dict(Counter(h["label"] for h in human.values())),
+        "labelling_cost": write_cost(args.run),
         "disagreements": [
             {"question_id": q, "llm": llm_by_id[q]["category"], "human": h["label"]}
             for q, h in sorted(human.items())
@@ -208,8 +287,17 @@ def main() -> int:
     p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("report")
     p.add_argument("--run", required=True)
+    p = sub.add_parser("calibrate-cost")
+    p.add_argument("--run", required=True)
+    p.add_argument("--n", type=int, default=20)
+    p.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
-    return {"label": cmd_label, "spotcheck": cmd_spotcheck, "report": cmd_report}[args.cmd](args)
+    return {
+        "label": cmd_label,
+        "spotcheck": cmd_spotcheck,
+        "report": cmd_report,
+        "calibrate-cost": cmd_calibrate_cost,
+    }[args.cmd](args)
 
 
 if __name__ == "__main__":

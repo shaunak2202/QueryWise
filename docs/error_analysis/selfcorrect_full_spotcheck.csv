@@ -1,0 +1,439 @@
+question_id,difficulty,llm_category,llm_explanation,human_label,human_note,question,evidence,gold_sql,pred_sql,gold_rows_preview,pred_rows_preview,missed_columns
+4,moderate,wrong_join,"The predicted query selects only from `schools` and filters on `Charter` and `FundingType` columns that belong to `frpm`, omitting the required join on `CDSCode`.",,,Please list the phone numbers of the direct charter-funded schools that are opened after 2000/1/1.,Charter schools refers to `Charter School (Y/N)` = 1 in the frpm,SELECT T2.Phone FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T1.`Charter Funding Type` = 'Directly funded' AND T1.`Charter School (Y/N)` = 1 AND T2.OpenDate > '2000-01-01',"SELECT Phone
+FROM schools
+WHERE Charter = 1
+  AND FundingType = 'Directly funded'
+  AND OpenDate > '2000-01-01'","columns=['Phone'] rows=[(None,), ('(510) 596-8901',), (None,), ('(510) 686-4131',), ('(510) 452-2063',)] ...","columns=['Phone'] rows=[(None,), ('(510) 596-8901',), (None,), ('(510) 686-4131',), ('(510) 452-2063',)] ...",
+15,simple,wrong_filter_or_value,"The prediction never filters for active districts (no join to schools and no StatusType='Active' condition), so it returns the top reading score across all districts.",,,Which active district has the highest average score in Reading?,,SELECT T1.District FROM schools AS T1 INNER JOIN satscores AS T2 ON T1.CDSCode = T2.cds WHERE T1.StatusType = 'Active' ORDER BY T2.AvgScrRead DESC LIMIT 1,"SELECT
+    dname AS District,
+    AVG(AvgScrRead) AS AvgReadingScore
+FROM satscores
+WHERE NumTstTakr > 0
+GROUP BY dname
+ORDER BY AvgReadingScore DESC
+LIMIT 1","columns=['District'] rows=[('Palo Alto Unified',)]","columns=['District', 'AvgReadingScore'] rows=[('Santa Cruz County Office of Education', 638.0)]",schools.statustype
+39,simple,wrong_filter_or_value,"The predicted query filters on `sch.City = 'Fresno'` instead of the required `sch.County = 'Fresno'`, causing a different set of schools (and thus a different average).",,,What is the average number of test takers from Fresno schools that opened between 1/1/1980 and 12/31/1980?,between 1/1/1980 and 12/31/1980 means the year = 1980,"SELECT AVG(T1.NumTstTakr) FROM satscores AS T1 INNER JOIN schools AS T2 ON T1.cds = T2.CDSCode WHERE strftime('%Y', T2.OpenDate) = '1980' AND T2.County = 'Fresno'","SELECT AVG(s.NumTstTakr) AS avg_num_test_takers
+FROM schools AS sch
+JOIN satscores AS s ON sch.CDSCode = s.cds
+WHERE sch.City = 'Fresno'
+  AND sch.OpenDate BETWEEN '1980-01-01' AND '1980-12-31'","columns=['AVG(T1.NumTstTakr)'] rows=[(137.88888888888889,)]","columns=['avg_num_test_takers'] rows=[(203.8,)]",
+51,simple,wrong_filter_or_value,"The predicted query omitted the WHERE clause filtering out rows with NULL AvgScrRead, causing a different (null‑school) row to be selected.",,,In which mailing street address can you find the school that has the lowest average score in reading? Also give the school's name.,,"SELECT T2.MailStreet, T2.School FROM satscores AS T1 INNER JOIN schools AS T2 ON T1.cds = T2.CDSCode WHERE T1.AvgScrRead IS NOT NULL ORDER BY T1.AvgScrRead ASC LIMIT 1","SELECT 
+    sc.MailStrAbr AS MailingStreetAddress,
+    sc.School AS SchoolName
+FROM satscores s
+JOIN schools sc ON s.cds = sc.CDSCode
+ORDER BY s.AvgScrRead ASC
+LIMIT 1","columns=['MailStreet', 'School'] rows=[('1050 York Street', 'S.F. International High')]","columns=['MailingStreetAddress', 'SchoolName'] rows=[('1111 Van Ness Ave.', None)]",
+101,simple,gold_ambiguous_or_wrong,"The gold query returns only a single account (limit 1), while the question asks for all accounts with the earliest 1995 date; the predicted query correctly returns every account sharing that minimum date, exposing an ambiguity or error in the gold answer.",,,List out the accounts who have the earliest trading date in 1995 ?,,"SELECT account_id FROM trans WHERE STRFTIME('%Y', date) = '1995' ORDER BY date ASC LIMIT 1","WITH min_date AS (
+    SELECT MIN(date) AS mindate
+    FROM trans
+    WHERE date BETWEEN '1995-01-01' AND '1995-12-31'
+)
+SELECT DISTINCT t.account_id
+FROM trans t
+JOIN min_date m ON t.date = m.mindate
+WHERE t.date BETWEEN '1995-01-01' AND '1995-12-31'","columns=['account_id'] rows=[(9,)]","columns=['account_id'] rows=[(9,), (35,), (36,), (40,), (50,)] ...",
+123,simple,schema_linking_miss,"The predicted query selects the numeric district_id instead of the district name column A2, so the returned district values differ from the gold result.",,,"Provide the account ID, district and region for loan amount greater than USD300,000.",A2 contains district names and A3 contains region names.,"SELECT T1.account_id, T2.A2, T2.A3 FROM account AS T1 INNER JOIN district AS T2 ON T1.district_id = T2.district_id INNER JOIN loan AS T3 ON T1.account_id = T3.account_id WHERE T3.amount > 300000","SELECT 
+    l.account_id AS account_id,
+    a.district_id AS district,
+    d.A3 AS region
+FROM loan AS l
+JOIN account AS a ON l.account_id = a.account_id
+JOIN district AS d ON a.district_id = d.district_id
+WHERE l.amount > 300000","columns=['account_id', 'A2', 'A3'] rows=[(37, 'Strakonice', 'south Bohemia'), (105, 'Tabor', 'south Bohemia'), (319, 'Pardubice', 'east Bohemia'), (330, 'Havlickuv Brod', 'east Bohemia'), (339, 'Nachod', 'east Bohemia')] ...","columns=['account_id', 'district', 'region'] rows=[(37, 20, 'south Bohemia'), (105, 21, 'south Bohemia'), (319, 47, 'east Bohemia'), (330, 42, 'east Bohemia'), (339, 46, 'east Bohemia')] ...",district.a2
+156,simple,schema_linking_miss,"The predicted query returns disp.disp_id, while the gold query (and the question) require the owner’s client_id; the model selected the wrong column.",,,Who is the owner of the account with the largest loan amount?,,SELECT T1.client_id FROM disp AS T1 INNER JOIN account AS T3 ON T1.account_id = T3.account_id INNER JOIN loan AS T2 ON T3.account_id = T2.account_id WHERE T1.type = 'OWNER' ORDER BY T2.amount DESC LIMIT 1,"SELECT d.disp_id
+FROM disp d
+JOIN loan l ON d.account_id = l.account_id
+WHERE d.type = 'OWNER'
+  AND l.amount = (SELECT MAX(amount) FROM loan)","columns=['client_id'] rows=[(9340,)]","columns=['disp_id'] rows=[(9032,)]",disp.client_id
+169,challenging,wrong_join,"The prediction joins client directly to account on account_id = client_id and omits the disp table and its type='OWNER' filter, resulting in a different set of loans than the gold query.",,,What was the growth rate of the total amount of loans across all accounts for a male client between 1996 and 1997?,Growth rate = (sum of amount_1997 - sum of amount_1996) / (sum of amount_1996) * 100%; Male refers to gender = 'M',"SELECT CAST((SUM(CASE WHEN STRFTIME('%Y', T1.date) = '1997' THEN T1.amount ELSE 0 END) - SUM(CASE WHEN STRFTIME('%Y', T1.date) = '1996' THEN T1.amount ELSE 0 END)) AS REAL) * 100 / SUM(CASE WHEN STRFTIME('%Y', T1.date) = '1996' THEN T1.amount ELSE 0 END) FROM loan AS T1 INNER JOIN account AS T2 ON T1.account_id = T2.account_id INNER JOIN disp AS T3 ON T3.account_id = T2.account_id INNER JOIN client AS T4 ON T4.client_id = T3.client_id WHERE T4.gender = 'M' AND T3.type = 'OWNER'","SELECT 
+    CASE 
+        WHEN sum1996 = 0 THEN NULL 
+        ELSE (sum1997 - sum1996) * 100.0 / sum1996 
+    END AS growth_rate
+FROM (
+    SELECT 
+        SUM(CASE WHEN substr(l.date, 1, 4) = '1996' THEN l.amount END) AS sum1996,
+        SUM(CASE WHEN substr(l.date, 1, 4) = '1997' THEN l.amount END) AS sum1997
+    FROM loan l
+    JOIN account a ON l.account_id = a.account_id
+    JOIN client c ON a.account_id = c.client_id   -- assuming account_id links to client_id
+    WHERE c.gender = 'M'
+)","columns=[""CAST((SUM(CASE WHEN STRFTIME('%Y', T1.date) = '1997' THEN T1.amount ELSE 0 END) - SUM(CASE WHEN STRFTIME('%Y', T1.date) = '1996' THEN T1.amount ELSE 0 END)) AS REAL) * 100 / SUM(CASE WHEN STRFTIME('%Y', T1.date) = '1996' THEN T1.amount ELSE 0 END)""] rows=[(25.300191222790616,)]","columns=['growth_rate'] rows=[(24.66110687822406,)]",disp.account_id; disp.client_id; disp.type
+218,challenging,gold_ambiguous_or_wrong,"The gold query counts molecules that have any non‑fluorine atom (including those that also contain fluorine), whereas the predicted query correctly excludes molecules that contain fluorine, leading to different percentages.",,,What percentage of carcinogenic-type molecules does not contain fluorine?,"label = '+' mean molecules are carcinogenic; contain fluorine refers to element = 'f'; percentage = DIVIDE(SUM(element = 'f') * 100, COUNT(molecule_id)) where label = '+'; Should consider the distinct atoms when counting;",SELECT CAST(COUNT(DISTINCT CASE WHEN T1.element <> 'f' THEN T2.molecule_id ELSE NULL END) AS REAL) * 100 / COUNT(DISTINCT T2.molecule_id) FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T2.label = '+',"SELECT 
+    ROUND(
+        100.0 * SUM(
+            CASE 
+                WHEN NOT EXISTS (
+                    SELECT 1 
+                    FROM atom a 
+                    WHERE a.molecule_id = m.molecule_id 
+                      AND a.element = 'f'
+                ) THEN 1 
+                ELSE 0 
+            END
+        ) / COUNT(*),
+        2
+    ) AS percentage
+FROM molecule m
+WHERE m.label = '+'","columns=[""CAST(COUNT(DISTINCT CASE WHEN T1.element <> 'f' THEN T2.molecule_id ELSE NULL END) AS REAL) * 100 / COUNT(DISTINCT T2.molecule_id)""] rows=[(100.0,)]","columns=['percentage'] rows=[(99.34,)]",
+237,moderate,evidence_misread,The model returned the raw label '+' instead of converting it to 'YES'/'NO' as indicated by the evidence that '+' means carcinogenic.,,,Which molecule does the atom TR001_10 belong to? Please state whether this molecule is carcinogenic or not.,TR001_10 is the atom id; label = '+' mean molecules are carcinogenic,"SELECT T2.molecule_id , IIF(T2.label = '+', 'YES', 'NO') AS flag_carcinogenic FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T1.atom_id = 'TR001_10'","SELECT a.molecule_id, m.label
+FROM atom AS a
+JOIN molecule AS m ON a.molecule_id = m.molecule_id
+WHERE a.atom_id = 'TR001_10'","columns=['molecule_id', 'flag_carcinogenic'] rows=[('TR001', 'YES')]","columns=['molecule_id', 'label'] rows=[('TR001', '+')]",
+239,simple,evidence_misread,"The predicted query adds a condition on atom_id2, misapplying the evidence that only atom_id should be matched, leading to double the count.",,,How many connections does the atom 19 have?,connections refers to bond_id; atom 19 refers to atom_id like 'TR%_19';,"SELECT COUNT(T.bond_id) FROM connected AS T WHERE SUBSTR(T.atom_id, -2) = '19'","SELECT COUNT(*) AS connection_count
+FROM connected
+WHERE atom_id LIKE '%\_19' ESCAPE '\'
+   OR atom_id2 LIKE '%\_19' ESCAPE '\'","columns=['COUNT(T.bond_id)'] rows=[(498,)]","columns=['connection_count'] rows=[(994,)]",
+259,simple,gold_ambiguous_or_wrong,"The gold query unnecessarily joins the molecule table, which can drop atoms whose molecule_id is not present there, leading to a lower count (17) versus the prediction’s correct count (20).",,,How many elements are there for single bond molecules?,single bond refers to bond_type = '-';,"SELECT COUNT(DISTINCT T.element) FROM ( SELECT DISTINCT T2.molecule_id, T1.element FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id INNER JOIN bond AS T3 ON T2.molecule_id = T3.molecule_id WHERE T3.bond_type = '-' ) AS T","SELECT COUNT(DISTINCT a.element) AS element_count
+FROM atom a
+WHERE EXISTS (
+    SELECT 1
+    FROM bond b
+    WHERE b.molecule_id = a.molecule_id
+      AND b.bond_type = '-'
+)","columns=['COUNT(DISTINCT T.element)'] rows=[(17,)]","columns=['element_count'] rows=[(20,)]",
+347,moderate,gold_ambiguous_or_wrong,"The model returns a textual status ('Missing/Degraded' or 'OK') instead of the numeric hasContentWarning flag; both convey the same information, so the gold query’s choice of column/value is ambiguous.",,,Find all cards illustrated by Stephen Daniel and describe the text of the ruling of these cards. State if these cards have missing or degraded properties and values.,cards have missing or degraded properties and value refers to hasContentWarning = 1; 'Stephen Daniele' is artist; Find all cards refers to return card id,"SELECT T1.id, T2.text, T1.hasContentWarning FROM cards AS T1 INNER JOIN rulings AS T2 ON T1.uuid = T2.uuid WHERE T1.artist = 'Stephen Daniele'","SELECT
+    c.id,
+    r.text AS ruling_text,
+    CASE WHEN c.hasContentWarning = 1 THEN 'Missing/Degraded' ELSE 'OK' END AS property_status
+FROM cards AS c
+JOIN rulings AS r ON c.uuid = r.uuid
+WHERE c.artist = 'Stephen Daniele'","columns=['id', 'text', 'hasContentWarning'] rows=[(29, 'You can’t put an Aura card from your hand onto the battlefield this way if that Aura can’t legally enchant Academy Researchers. For example, you can’t put an Aura with “enchant land” or “enchant green creature” onto the battlefield attached to Academy Res', 0), (3872, 'This card now has Enchant Swamp, which works exactly like any other Enchant ability. This means it can only be cast targeting a Swamp, and it will be put into its owner’s graveyard if the permanent it’s attached to ever stops being a Swamp.', 0), (6651, 'Cycling is an activated ability. Effects that interact with activated abilities (such as Stifle or Rings of Brighthearth) will interact with cycling. Effects that interact with spells (such as Remove Soul or Faerie T...","columns=['id', 'ruling_text', 'property_status'] rows=[(29, 'You can’t put an Aura card from your hand onto the battlefield this way if that Aura can’t legally enchant Academy Researchers. For example, you can’t put an Aura with “enchant land” or “enchant green creature” onto the battlefield attached to Academy Res', 'OK'), (3872, 'This card now has Enchant Swamp, which works exactly like any other Enchant ability. This means it can only be cast targeting a Swamp, and it will be put into its owner’s graveyard if the permanent it’s attached to ever stops being a Swamp.', 'OK'), (6651, 'Cycling is an activated ability. Effects that interact with activated abilities (such as Stifle or Rings of Brighthearth) will interact with cycling. Effects that interact with spells (such as Remove Soul ...",
+359,simple,wrong_filter_or_value,"The predicted query omitted the ""AND originalType IS NOT NULL"" filter, causing rows with NULL originalType to appear.",,,"What is the type of the card ""Ancestor's Chosen"" as originally printed?",Ancestor's Chosen' is the name of card; type of the card as originally printed refers to originaltype;,SELECT originalType FROM cards WHERE name = 'Ancestor''s Chosen' AND originalType IS NOT NULL,"SELECT originalType
+FROM cards
+WHERE name = 'Ancestor''s Chosen'","columns=['originalType'] rows=[('Creature - Human Cleric',), ('Creature - Cleric',), ('Creature — Human Cleric',)]","columns=['originalType'] rows=[('Creature - Human Cleric',), (None,), ('Creature - Cleric',), ('Creature — Human Cleric',)]",
+382,simple,schema_linking_miss,"The predicted query returns the columns id and asciiName instead of the card name, indicating it linked to the wrong columns (cards.id, cards.asciiName) rather than cards.name.",,,What are the cards that only available in paper and Japanese language?,available in paper refers to availability = 'paper'; 'Japanese is the language;,SELECT T1.name FROM cards AS T1 INNER JOIN foreign_data AS T2 ON T1.uuid = T2.uuid WHERE T1.availability = 'paper' AND T2.language = 'Japanese',"SELECT DISTINCT c.id, c.asciiName
+FROM cards AS c
+JOIN foreign_data AS f ON c.uuid = f.uuid
+WHERE c.availability = 'paper'
+  AND f.language = 'Japanese'","columns=['name'] rows=[('Alabaster Potion',), ('Amrou Kithkin',), ('Angry Mob',), ('Animate Wall',), ('Armageddon',)] ...","columns=['id', 'asciiName'] rows=[(1501, None), (1502, None), (1503, None), (1504, None), (1505, None)] ...",cards.name
+390,simple,other,"The predicted SQL selects the id column in addition to colors and format, so its result set has an extra column not present in the gold result.",,,What are the colors of cards from ID 1-20? What are the format of these cards?,ID 1-20 refers to id BETWEEN 1 and 20;,"SELECT T1.colors, T2.format FROM cards AS T1 INNER JOIN legalities AS T2 ON T1.uuid = T2.uuid WHERE T1.id BETWEEN 1 AND 20","SELECT c.id,
+       c.colors,
+       l.format
+FROM   cards     AS c
+JOIN   legalities AS l ON c.uuid = l.uuid
+WHERE  c.id BETWEEN 1 AND 20","columns=['colors', 'format'] rows=[('W', 'commander'), ('W', 'duel'), ('W', 'legacy'), ('W', 'modern'), ('W', 'penny')] ...","columns=['id', 'colors', 'format'] rows=[(1, 'W', 'commander'), (1, 'W', 'duel'), (1, 'W', 'legacy'), (1, 'W', 'modern'), (1, 'W', 'penny')] ...",
+426,simple,gold_ambiguous_or_wrong,"The model returns both code and name columns, while the gold query returns only name; the gold query’s column selection is ambiguous or arguably incomplete given the question asks for sets along with their names.",,,"Please provide top three sets that don't appear in Magic: The Gathering Online, along with their names in in alphabetical order.",don't appear in Magic: The Gathering Online refers to mtgoCode is NULL or mtgoCode = '',SELECT name FROM sets WHERE mtgoCode IS NULL ORDER BY name LIMIT 3,"SELECT
+    code,
+    name
+FROM sets
+WHERE mtgoCode IS NULL OR mtgoCode = ''
+ORDER BY name ASC
+LIMIT 3","columns=['name'] rows=[('15th Anniversary Cards',), ('2016 Heroes of the Realm',), ('2017 Gift Pack',)]","columns=['code', 'name'] rows=[('P15A', '15th Anniversary Cards'), ('HTR', '2016 Heroes of the Realm'), ('G17', '2017 Gift Pack')]",
+463,simple,wrong_join,"The prediction joins the sets and cards tables on c.id = s.id instead of using the cards.setcode column, producing an incorrect setCode list and a much lower count.",,,"How many translations are there for the set of cards with ""Angel of Mercy"" in it?","set of cards with ""Angel of Mercy"" in it refers to name = 'Angel of Mercy'",SELECT COUNT(DISTINCT translation) FROM set_translations WHERE setCode IN ( SELECT setCode FROM cards WHERE name = 'Angel of Mercy' ) AND translation IS NOT NULL,"SELECT COUNT(*) AS translation_count
+FROM set_translations st
+WHERE st.setCode IN (
+    SELECT s.code
+    FROM sets s
+    JOIN cards c ON c.id = s.id
+    WHERE c.name = 'Angel of Mercy'
+)","columns=['COUNT(DISTINCT translation)'] rows=[(28,)]","columns=['translation_count'] rows=[(10,)]",cards.setcode
+474,moderate,gold_ambiguous_or_wrong,"The model used the evidence (baseSetSize < 10) while the gold query used <100, causing a count mismatch; the gold query seems wrong given the provided external knowledge.",,,"Among the sets of cards that have an Italian translation, how many of them have a base set number of under 100?",Italian translation refers to language = 'Italian'; have a translation means translation is not null; base set number of under 100 refers to baseSetSize < 10,SELECT COUNT(T1.id) FROM sets AS T1 INNER JOIN set_translations AS T2 ON T2.setCode = T1.code WHERE T2.translation IS NOT NULL AND T1.baseSetSize < 100 AND T2.language = 'Italian',"SELECT COUNT(DISTINCT s.id) AS count_sets
+FROM sets s
+JOIN set_translations st ON st.setCode = s.code
+WHERE st.language = 'Italian'
+  AND st.translation IS NOT NULL
+  AND s.baseSetSize < 10","columns=['COUNT(T1.id)'] rows=[(30,)]","columns=['count_sets'] rows=[(0,)]",
+500,moderate,wrong_join,"The predicted query joins cards to sets on s.name = c.watermark and then to set_translations via s.code, which is incorrect; the gold query joins directly on cards.setCode = set_translations.setCode, so the join keys are wrong, leading to an empty result.",,,"Tell the Japanese name of the set which card ""Fellwar Stone"" is in it.","Japanese name refers to language = 'Japanese'; card ""Fellwar Stone"" refers to name = 'Fellwar Stone'",SELECT T2.translation FROM cards AS T1 INNER JOIN set_translations AS T2 ON T2.setCode = T1.setCode WHERE T1.name = 'Fellwar Stone' AND T2.language = 'Japanese' AND T2.translation IS NOT NULL,"SELECT st.translation
+FROM cards c
+JOIN sets s ON s.name = c.watermark
+JOIN set_translations st ON st.setCode = s.code
+WHERE LOWER(c.name) = LOWER('Fellwar Stone')
+  AND st.language = 'Japanese'","columns=['translation'] rows=[('第９版 基本セット',), ('Commander (2015 Edition)',), ('Commander (2016 Edition)',), ('Commander (2017 EDITION)',), ('Magic: the Gathering Commander',)]",columns=['translation'] rows=[],cards.setcode
+503,simple,wrong_join,"The model joins sets and cards on TRIM(c.watermark) = s.code instead of the correct cards.setcode = sets.code, causing no matching rows.",,,"What was the expansion type for the set which card ""Samite Pilgrim"" in it?","expansion type refers to type; card ""Samite Pilgrim"" refers to name = 'Samite Pilgrim'",SELECT type FROM sets WHERE code IN ( SELECT setCode FROM cards WHERE name = 'Samite Pilgrim' ),"SELECT s.type
+FROM sets AS s
+JOIN cards AS c ON TRIM(c.watermark) = s.code
+WHERE c.name = 'Samite Pilgrim'","columns=['type'] rows=[('expansion',)]",columns=['type'] rows=[],cards.setcode
+514,simple,wrong_aggregation,"The predicted query omits the DISTINCT on name (causing duplicate rows) and returns an extra column (convertedManaCost), whereas the gold query selects distinct names only.",,,"In duels, what are the top 10 cards with the highest uncoverted mana cost?",duels refer to format = 'duel'; the highest uncoverted mana cost refers to MAX(manaCost),"SELECT DISTINCT name FROM cards WHERE uuid IN ( SELECT uuid FROM legalities WHERE format = 'duel' ) ORDER BY manaCost DESC LIMIT 0, 10","SELECT c.name,
+       c.convertedManaCost
+FROM   cards      AS c
+JOIN   legalities AS l ON c.uuid = l.uuid
+WHERE  l.format = 'duel'
+ORDER BY c.convertedManaCost DESC
+LIMIT 10","columns=['name'] rows=[('Astral Cornucopia',), ('Entreat the Angels',), ('Quarantine Field',), ('Mass Manipulation',), ('Hour of Eternity',)] ...","columns=['name', 'convertedManaCost'] rows=[('Draco', 16.0), ('Draco', 16.0), ('Draco', 16.0), ('Emrakul, the Aeons Torn', 15.0), ('Emrakul, the Aeons Torn', 15.0)] ...",
+523,challenging,gold_ambiguous_or_wrong,"The gold query computes (SUM(id)/COUNT(id))/4, which is not the annual average number of sets; the model correctly uses COUNT(*)/4, so the discrepancy stems from an erroneous gold aggregation.",,,What is the annual average number of sets that were released between 1/1/2012 to 12/31/2015? Indicate the common langugage of the card.,AVG(id); releaseDate BETWEEN 1/1/2012 AND 12/31/2015; the common language refers to MAX(COUNT(language)),"SELECT (CAST(SUM(T1.id) AS REAL) / COUNT(T1.id)) / 4, T2.language FROM sets AS T1 INNER JOIN set_translations AS T2 ON T1.id = T2.id WHERE T1.releaseDate BETWEEN '2012-01-01' AND '2015-12-31' GROUP BY T1.releaseDate ORDER BY COUNT(T2.language) DESC LIMIT 1","SELECT 
+    CAST(COUNT(*) * 1.0 / 4 AS REAL) AS average_sets_per_year,
+    (SELECT language 
+     FROM foreign_data 
+     GROUP BY language 
+     ORDER BY COUNT(*) DESC 
+     LIMIT 1) AS common_language
+FROM sets
+WHERE releaseDate BETWEEN '2012-01-01' AND '2015-12-31'","columns=['(CAST(SUM(T1.id) AS REAL) / COUNT(T1.id)) / 4', 'language'] rows=[(66.95833333333333, 'Japanese')]","columns=['average_sets_per_year', 'common_language'] rows=[(26.0, 'Japanese')]",
+533,simple,wrong_filter_or_value,"The predicted query omits the date() cast, so it includes rows on 2014-09-01 with time components, resulting in a higher count than the gold query.",,,How many users last accessed the website after 2014/9/1?,last accessed after 2014/9/1 refers to LastAccessDate > '2014-09-01',SELECT COUNT(Id) FROM users WHERE date(LastAccessDate) > '2014-09-01',"SELECT COUNT(*) AS UserCount
+FROM users
+WHERE LastAccessDate > '2014-09-01'","columns=['COUNT(Id)'] rows=[(4941,)]","columns=['UserCount'] rows=[(5146,)]",
+599,simple,schema_linking_miss,"The predicted query selects postHistory.Id instead of the required postHistory.PostHistoryTypeId, using the wrong column from the table.",,,What are the post history type IDs for post ID 3720 and how many unique users have commented on the post?,,"SELECT T1.PostHistoryTypeId, (SELECT COUNT(DISTINCT UserId) FROM comments WHERE PostId = 3720) AS NumberOfUsers FROM postHistory AS T1 WHERE T1.PostId = 3720","SELECT ph.Id AS PostHistoryId,
+       (SELECT COUNT(DISTINCT c.UserId)
+        FROM comments c
+        WHERE c.PostId = 3720) AS UniqueCommenterCount
+FROM postHistory ph
+WHERE ph.PostId = 3720","columns=['PostHistoryTypeId', 'NumberOfUsers'] rows=[(2, 3), (5, 3), (5, 3), (5, 3), (5, 3)] ...","columns=['PostHistoryId', 'UniqueCommenterCount'] rows=[(9117, 3), (9178, 3), (9180, 3), (9194, 3), (9195, 3)] ...",posthistory.posthistorytypeid
+632,simple,gold_ambiguous_or_wrong,"The gold query joins through postHistory and counts votes on posts authored by Harlan, whereas the question asks for votes made by Harlan; the model’s query correctly counts votes cast by Harlan, so the gold query is likely misinterpreted.",,,How many votes were made by Harlan?,DisplayName = 'Harlan';,SELECT COUNT(T1.Id) FROM users AS T1 INNER JOIN postHistory AS T2 ON T1.Id = T2.UserId INNER JOIN votes AS T3 ON T3.PostId = T2.PostId WHERE T1.DisplayName = 'Harlan',"SELECT COUNT(*) AS vote_count
+FROM votes v
+JOIN users u ON v.UserId = u.Id
+WHERE u.DisplayName = 'Harlan'","columns=['COUNT(T1.Id)'] rows=[(65,)]","columns=['vote_count'] rows=[(2,)]",
+682,moderate,schema_linking_miss,"The prediction selects OwnerDisplayName from posts (a non‑existent column) and never joins the users table, so it returns the wrong columns instead of OwnerUserId and the owner's DisplayName.",,,Which is the most valuable post in 2010? Please give its id and the owner's display name.,the most valuable post in 2015 refers to MAX(FavoriteCount) where year(CreationDate) = 2010;,"SELECT T2.OwnerUserId, T1.DisplayName FROM users AS T1 INNER JOIN posts AS T2 ON T1.Id = T2.OwnerUserId WHERE STRFTIME('%Y', T1.CreationDate) = '2010' ORDER BY T2.FavoriteCount DESC LIMIT 1","SELECT
+    Id,
+    OwnerDisplayName
+FROM posts
+WHERE strftime('%Y', CreaionDate) = '2010'
+ORDER BY FavoriteCount DESC
+LIMIT 1","columns=['OwnerUserId', 'DisplayName'] rows=[(890, 'Fabian Fagerholm')]","columns=['Id', 'OwnerDisplayName'] rows=[(1595, None)]",
+693,simple,gold_ambiguous_or_wrong,"The gold query counts posts after joining with comments (yielding a single inflated count) while the question asks for separate post and comment counts; the model’s query correctly returns two counts, so the mismatch is due to the gold query being ambiguous or incorrect.",,,"Identify the number of posts and comments left by the user, who has the latest created user account.",the latest created user account refers to MAX(CreationDate);,SELECT COUNT(T2.Id) FROM users AS T1 INNER JOIN posts AS T2 ON T1.Id = T2.OwnerUserId INNER JOIN comments AS T3 ON T3.PostId = T2.Id ORDER BY T1.CreationDate DESC LIMIT 1,"SELECT
+    (SELECT COUNT(*) FROM posts   WHERE OwnerUserId = u.Id) AS PostCount,
+    (SELECT COUNT(*) FROM comments WHERE UserId      = u.Id) AS CommentCount
+FROM users u
+WHERE u.Id = (SELECT Id FROM users ORDER BY CreationDate DESC LIMIT 1)","columns=['COUNT(T2.Id)'] rows=[(171570,)]","columns=['PostCount', 'CommentCount'] rows=[(0, 0)]",
+758,moderate,wrong_aggregation,"The predicted query adds a LIMIT 1, returning only one colour instead of all distinct colours as the gold query does.",,,Provide the hair colour of the human superhero who is 185 cm tall.,185 cm tall refers to height_cm = 185; human superhero refers to race = 'human'; hair colour refers to colour where hair_colour_id = colour.id;,SELECT DISTINCT T3.colour FROM superhero AS T1 INNER JOIN race AS T2 ON T1.race_id = T2.id INNER JOIN colour AS T3 ON T1.hair_colour_id = T3.id WHERE T1.height_cm = 185 AND T2.race = 'Human',"SELECT c.colour
+FROM superhero s
+JOIN race r ON s.race_id = r.id
+JOIN colour c ON s.hair_colour_id = c.id
+WHERE LOWER(r.race) = 'human' 
+  AND s.height_cm = 185
+LIMIT 1","columns=['colour'] rows=[('Blond',), ('Brown',), ('Black',), ('Brown/White',), ('No Colour',)]","columns=['colour'] rows=[('Blond',)]",
+842,simple,wrong_filter_or_value,"The predicted query adds extra WHERE conditions (height_cm IS NOT NULL and <> 0) that the gold query does not have, leading to a different average height.",,,Calculate the average height of all neutral superheroes.,,SELECT AVG(T1.height_cm) FROM superhero AS T1 INNER JOIN alignment AS T2 ON T1.alignment_id = T2.id WHERE T2.alignment = 'Neutral',"SELECT AVG(s.height_cm) AS average_height
+FROM superhero s
+JOIN alignment a ON s.alignment_id = a.id
+WHERE a.alignment = 'Neutral'
+  AND s.height_cm IS NOT NULL
+  AND s.height_cm <> 0","columns=['AVG(T1.height_cm)'] rows=[(164.82142857142858,)]","columns=['average_height'] rows=[(230.75,)]",
+872,simple,wrong_filter_or_value,"The predicted query filters on r.round = 45 and uses q3 LIKE '0:01:33%' instead of the gold's raceId = 45 and q3 LIKE '1:33%', causing no rows to be returned.",,,"In the race No. 45, for the driver who had the Q3 time as 0:01:33, what is his abbreviated code?",race number refers to raceId; had the Q3 time as 0:0M:SS refers to q3 LIKE 'M:SS%',SELECT T2.code FROM qualifying AS T1 INNER JOIN drivers AS T2 ON T2.driverId = T1.driverId WHERE T1.raceId = 45 AND T1.q3 LIKE '1:33%',"SELECT d.code
+FROM drivers d
+JOIN qualifying q ON d.driverId = q.driverId
+JOIN races r ON q.raceId = r.raceId
+WHERE r.round = 45
+  AND q.q3 LIKE '0:01:33%'","columns=['code'] rows=[('HAM',)]",columns=['code'] rows=[],
+894,moderate,other,"The predicted query returns an extra column (best_lap_time) and a different column order than the gold result, causing a mismatch in the result set.",,,What is the best lap time recorded? List the driver and race with such recorded lap time.,the best lap time refers to min(milliseconds); List the driver refers to drivers.forename and drivers.surname; List the race refers to races.name,"SELECT T2.milliseconds, T1.forename, T1.surname, T3.name FROM drivers AS T1 INNER JOIN lapTimes AS T2 ON T1.driverId = T2.driverId INNER JOIN races AS T3 ON T2.raceId = T3.raceId ORDER BY T2.milliseconds ASC LIMIT 1","SELECT 
+    d.forename,
+    d.surname,
+    r.name AS race,
+    lt.time AS best_lap_time,
+    lt.milliseconds
+FROM lapTimes lt
+JOIN drivers d ON lt.driverId = d.driverId
+JOIN races r ON lt.raceId = r.raceId
+WHERE lt.milliseconds = (SELECT MIN(milliseconds) FROM lapTimes)","columns=['milliseconds', 'forename', 'surname', 'name'] rows=[(67411, 'Lewis', 'Hamilton', 'Austrian Grand Prix')]","columns=['forename', 'surname', 'race', 'best_lap_time', 'milliseconds'] rows=[('Lewis', 'Hamilton', 'Austrian Grand Prix', '1:07.411', 67411)]",
+896,challenging,gold_ambiguous_or_wrong,"The model queries the results table (per‑race positions) while the gold query uses driverStandings, yielding a different percentage; the model’s interpretation is reasonable and the gold query appears ambiguous or incorrect.",,,Calculate the percentage whereby Hamilton was not at the 1st track of the the f1 circuit since 2010.,"percentage = DIVIDE(COUNT(raceId) where surname = 'Hamilton' and position>1), (COUNT(raceId) where surname = 'Hamilton'); since 2010 refers to year >= 2010",SELECT CAST(COUNT(CASE WHEN T2.position <> 1 THEN T2.position END) AS REAL) * 100 / COUNT(T2.driverStandingsId) FROM races AS T1 INNER JOIN driverStandings AS T2 ON T2.raceId = T1.raceId INNER JOIN drivers AS T3 ON T3.driverId = T2.driverId WHERE T3.surname = 'Hamilton' AND T1.year >= 2010,"SELECT 
+    CASE WHEN total = 0 THEN 0 
+         ELSE (not_first * 100.0) / total 
+    END AS percentage
+FROM (
+    SELECT 
+        COUNT(*) AS total,
+        SUM(CASE WHEN r.position > 1 THEN 1 ELSE 0 END) AS not_first
+    FROM results r
+    JOIN drivers d ON r.driverId = d.driverId
+    JOIN races ra ON r.raceId = ra.raceId
+    WHERE d.surname = 'Hamilton' 
+      AND ra.year >= 2010
+) AS stats","columns=['CAST(COUNT(CASE WHEN T2.position <> 1 THEN T2.position END) AS REAL) * 100 / COUNT(T2.driverStandingsId)'] rows=[(74.0,)]","columns=['percentage'] rows=[(55.333333333333336,)]",
+898,simple,gold_ambiguous_or_wrong,"The model returns the same age and driver name (combined) but the gold query splits the name into forename and surname columns, causing a column mismatch even though the underlying data is correct.",,,How old is the youngest Japanese driver? What is his name?,"date of birth refers to drivers.dob; The larger the birthday value, the younger the person is, and vice versa; Japanese refers to nationality = 'Japanese'; age = YEAR(CURRENT_TIMESTAMP) - YEAR(dob);","SELECT STRFTIME('%Y', CURRENT_TIMESTAMP) - STRFTIME('%Y', dob), forename , surname FROM drivers WHERE nationality = 'Japanese' ORDER BY dob DESC LIMIT 1","SELECT 
+    (CAST(strftime('%Y','now') AS INTEGER) - CAST(strftime('%Y', dob) AS INTEGER)) AS age,
+    forename || ' ' || surname AS name
+FROM drivers
+WHERE nationality = 'Japanese'
+ORDER BY age ASC
+LIMIT 1","columns=[""STRFTIME('%Y', CURRENT_TIMESTAMP) - STRFTIME('%Y', dob)"", 'forename', 'surname'] rows=[(40, 'Kamui', 'Kobayashi')]","columns=['age', 'name'] rows=[(40, 'Kamui Kobayashi')]",
+904,moderate,wrong_aggregation,"The predicted query miscomputes the lap time from the string fastestLapTime, leading to an incorrect minimum lap and thus a different race/year result.",,,State the race and year of race in which Michael Schumacher had his fastest lap.,fastest lap refers to min(milliseconds); Alex Yoong refers to the full name of the driver; Full name of the driver refers to drivers.forename and drivers.surname;,"SELECT T1.name, T1.year FROM races AS T1 INNER JOIN lapTimes AS T2 ON T2.raceId = T1.raceId INNER JOIN drivers AS T3 ON T3.driverId = T2.driverId WHERE T3.forename = 'Michael' AND T3.surname = 'Schumacher' ORDER BY T2.milliseconds ASC LIMIT 1","WITH schumacher_fastest AS (
+    SELECT 
+        r.raceId,
+        r.fastestLapTime,
+        (CAST(substr(r.fastestLapTime, 1, instr(r.fastestLapTime, ':')-1) AS INTEGER) * 60 * 1000) +
+        (CAST(substr(r.fastestLapTime, instr(r.fastestLapTime, ':')+1, instr(r.fastestLapTime, '.') - instr(r.fastestLapTime, ':') - 1) AS INTEGER) * 1000) +
+        CAST(substr(r.fastestLapTime, instr(r.fastestLapTime, '.')+1) AS INTEGER) AS lap_ms
+    FROM results r
+    JOIN drivers d ON r.driverId = d.driverId
+    WHERE d.forename = 'Michael' 
+      AND d.surname = 'Schumacher'
+      AND r.fastestLapTime IS NOT NULL
+)
+SELECT 
+    ra.name AS race,
+    ra.year
+FROM schumacher_fastest sf
+JOIN races ra ON sf.raceId = ra.raceId
+WHERE sf.lap_ms = (SELECT MIN(lap_ms) FROM schumacher_fastest)","columns=['name', 'year'] rows=[('Austrian Grand Prix', 2003)]","columns=['race', 'year'] rows=[('United States Grand Prix', 2004)]",
+924,simple,schema_linking_miss,"The prediction filters on races.name ('Spanish Grand Prix') instead of linking to the circuits table and using circuits.name = 'Circuit de Barcelona-Catalunya', thus missing the correct schema link.",,,Please list the exact dates on which a Formula_1 race took place on the Barcelona-Catalunya circuit.,,SELECT T2.date FROM circuits AS T1 INNER JOIN races AS T2 ON T2.circuitID = T1.circuitId WHERE T1.name = 'Circuit de Barcelona-Catalunya',"SELECT DISTINCT r.date
+FROM races AS r
+WHERE r.name LIKE '%Spanish Grand Prix%'","columns=['date'] rows=[('2009-05-10',), ('2008-04-27',), ('2007-05-13',), ('2006-05-14',), ('2005-05-08',)] ...","columns=['date'] rows=[('2009-05-10',), ('2008-04-27',), ('2007-05-13',), ('2006-05-14',), ('2005-05-08',)] ...",circuits.circuitid; circuits.name
+951,simple,gold_ambiguous_or_wrong,"The gold query counts the total zero‑point rows (2 rows) while the model counts the number of Japanese constructors meeting the condition (1 constructor); both are reasonable interpretations of the question, making the gold answer ambiguous or possibly wrong.",,,How many Japanese constructors have 0 points in 2 races?,2 races refers to COUNT(raceID) = 2; Japanese refers to constructors.nationality = 'Japanese';,SELECT COUNT(T1.raceId) FROM constructorStandings AS T1 INNER JOIN constructors AS T2 on T1.constructorId = T2.constructorId WHERE T1.points = 0 AND T2.nationality = 'Japanese' GROUP BY T1.constructorId HAVING COUNT(raceId) = 2,"SELECT COUNT(*) AS japanese_constructors_with_zero_points_in_two_races
+FROM (
+    SELECT cr.constructorId
+    FROM constructors c
+    JOIN constructorResults cr ON c.constructorId = cr.constructorId
+    WHERE c.nationality = 'Japanese'
+    GROUP BY cr.constructorId
+    HAVING COUNT(*) = 2
+       AND SUM(CASE WHEN cr.points = 0 THEN 1 ELSE 0 END) = 2
+) AS sub","columns=['COUNT(T1.raceId)'] rows=[(2,)]","columns=['japanese_constructors_with_zero_points_in_two_races'] rows=[(1,)]",
+952,simple,gold_ambiguous_or_wrong,"The predicted query returns the same set of constructors but in a different order; the question does not mandate a particular ordering, so the discrepancy is due to ambiguous gold ordering.",,,Which constructors have been ranked 1?,,SELECT DISTINCT T2.name FROM results AS T1 INNER JOIN constructors AS T2 on T1.constructorId = T2.constructorId WHERE T1.rank = 1,"SELECT DISTINCT c.name
+FROM constructors AS c
+JOIN constructorStandings AS cs ON c.constructorId = cs.constructorId
+WHERE cs.position = 1","columns=['name'] rows=[('McLaren',), ('BMW Sauber',), ('Ferrari',), ('Williams',), ('Renault',)] ...","columns=['name'] rows=[('McLaren',), ('BMW Sauber',), ('Ferrari',), ('Renault',), ('Williams',)] ...",results.rank
+988,challenging,wrong_aggregation,"The predicted query returns an extra aggregated column (avg_duration) while the gold query only returns driver names, causing a mismatch in the result set.",,,List down top 3 German drivers who has the shortest average pit stop duration and were born between 1980-1985.,"Full name of the driver refers to drivers.forename and drivers.surname; born between 1980-1985 refers to 1980< year(dob)>1985; Average pitstop duration refers to Divide(SUM(duration),COUNT(duration)); shortest average refers to Min(avg(duration));","SELECT T2.forename, T2.surname FROM pitStops AS T1 INNER JOIN drivers AS T2 on T1.driverId = T2.driverId WHERE T2.nationality = 'German' AND STRFTIME('%Y', T2.dob) BETWEEN '1980' AND '1985' GROUP BY T2.forename, T2.surname ORDER BY AVG(T1.duration) LIMIT 3","SELECT 
+    d.forename || ' ' || d.surname AS full_name,
+    AVG(CAST(p.duration AS REAL)) AS avg_duration
+FROM drivers d
+JOIN pitStops p ON d.driverId = p.driverId
+WHERE d.nationality = 'German'
+  AND CAST(strftime('%Y', d.dob) AS INTEGER) BETWEEN 1980 AND 1985
+GROUP BY d.driverId
+ORDER BY avg_duration ASC
+LIMIT 3","columns=['forename', 'surname'] rows=[('Nico', 'Rosberg'), ('Adrian', 'Sutil'), ('Timo', 'Glock')]","columns=['full_name', 'avg_duration'] rows=[('Nico Rosberg', 23.237236947791164), ('Adrian Sutil', 23.485818181818182), ('Timo Glock', 23.743946666666666)]",
+1009,simple,gold_ambiguous_or_wrong,"The model aggregates pit stop durations per driver, which is a reasonable interpretation of ""time each driver spent at the pit stop"", while the gold query returns individual pit stop durations without driver grouping.",,,Please list the time each driver spent at the pit stop during the 2011 Australian Grand Prix.,time spent at pit stop refers to duration,SELECT T1.duration FROM pitStops AS T1 INNER JOIN races AS T2 on T1.raceId = T2.raceId WHERE T2.year = 2011 AND T2.name = 'Australian Grand Prix',"SELECT 
+    d.driverId,
+    d.driverRef,
+    SUM(CAST(p.duration AS REAL)) AS total_pit_stop_time_seconds
+FROM pitStops p
+JOIN races r ON p.raceId = r.raceId
+JOIN drivers d ON p.driverId = d.driverId
+WHERE r.name = 'Australian Grand Prix'
+  AND r.date BETWEEN '2011-01-01' AND '2011-12-31'
+GROUP BY d.driverId, d.driverRef
+ORDER BY d.driverId","columns=['duration'] rows=[('23.227',), ('23.199',), ('22.994',), ('25.098',), ('23.716',)] ...","columns=['driverId', 'driverRef', 'total_pit_stop_time_seconds'] rows=[(1, 'hamilton', 46.426), (2, 'heidfeld', 48.092), (3, 'rosberg', 23.716), (4, 'alonso', 72.165), (5, 'kovalainen', 24.865)] ...",races.year
+1010,simple,wrong_aggregation,"The predicted query adds ORDER BY and LIMIT 1, returning only the single fastest lap, whereas the gold query returns all lap times for Hamilton.",,,What is the lap record set by Lewis Hamilton in a Formula_1 race?,lap recod means the fastest time recorded which refers to time,SELECT T1.time FROM lapTimes AS T1 INNER JOIN drivers AS T2 on T1.driverId = T2.driverId WHERE T2.forename = 'Lewis' AND T2.surname = 'Hamilton',"SELECT lt.time AS lap_record
+FROM lapTimes lt
+JOIN drivers d ON lt.driverId = d.driverId
+WHERE d.forename = 'Lewis' AND d.surname = 'Hamilton'
+ORDER BY lt.milliseconds ASC
+LIMIT 1","columns=['time'] rows=[('1:49.088',), ('1:33.740',), ('1:31.600',), ('1:31.067',), ('1:32.129',)] ...","columns=['lap_record'] rows=[('1:07.411',)]",
+1034,simple,wrong_filter_or_value,"The predicted query adds an overall_rating > AVG(...) filter (and returns all ties), whereas the gold query just orders by overall_rating and limits to a single row.",,,List the players' api id who had the highest above average overall ratings in 2010.,"highest above average overall ratings refers to MAX(overall_rating); in 2010 refers to substr(date,1,4) = '2010';","SELECT player_api_id FROM Player_Attributes WHERE SUBSTR(`date`, 1, 4) = '2010' ORDER BY overall_rating DESC LIMIT 1","SELECT DISTINCT player_api_id
+FROM Player_Attributes
+WHERE substr(date, 1, 4) = '2010'
+  AND overall_rating = (
+    SELECT MAX(overall_rating)
+    FROM Player_Attributes
+    WHERE substr(date, 1, 4) = '2010'
+      AND overall_rating > (
+        SELECT AVG(overall_rating)
+        FROM Player_Attributes
+        WHERE substr(date, 1, 4) = '2010'
+      )
+  )","columns=['player_api_id'] rows=[(30657,)]","columns=['player_api_id'] rows=[(30657,), (30981,)]",
+1051,simple,schema_linking_miss,"The predicted query only selects from Player_Attributes and returns all its columns, missing the join to Player to obtain player_name as required.",,,List all the football player with the highest potential score.,potential score refers to potential; highest potential score refers to MAX(potential);,SELECT DISTINCT(t1.player_name) FROM Player AS t1 INNER JOIN Player_Attributes AS t2 ON t1.player_api_id = t2.player_api_id WHERE t2.potential = (SELECT MAX(potential) FROM Player_Attributes) ,"SELECT *
+FROM Player_Attributes
+WHERE potential = (SELECT MAX(potential) FROM Player_Attributes)","columns=['player_name'] rows=[('Lionel Messi',)]","columns=['id', 'player_fifa_api_id', 'player_api_id', 'date', 'overall_rating', 'potential', 'preferred_foot', 'attacking_work_rate', 'defensive_work_rate', 'crossing', 'finishing', 'heading_accuracy', 'short_passing', 'volleys', 'dribbling', 'curve', 'free_kick_accuracy', 'long_passing', 'ball_control', 'acceleration', 'sprint_speed', 'agility', 'reactions', 'balance', 'shot_power', 'jumping', 'stamina', 'strength', 'long_shots', 'aggression', 'interceptions', 'positioning', 'vision', 'penalties', 'marking', 'standing_tackle', 'sliding_tackle', 'gk_diving', 'gk_handling', 'gk_kicking', 'gk_positioning', 'gk_reflexes'] rows=[(102492, 158023, 30981, '2014-04-25 00:00:00', 94, 97, 'left', 'medium', 'low', 84, 97, 71, 89, 90, 97, 87, 86, 76, 96, 96, 88, 94, 96, 95, 81, 73, 78, 60, 88, 48, ...",player.player_api_id; player.player_name; player_attributes.player_api_id
+1052,moderate,wrong_aggregation,"The prediction uses COUNT(*) counting all joined rows, while the gold (and correct) query counts distinct players with COUNT(DISTINCT t1.id).",,,"Among all the players whose weight is under 130, how many of them preferred foot in attacking is left?",weight < 130; preferred foot in attacking refers to preferred_foot; preferred_foot = 'left';,SELECT COUNT(DISTINCT t1.id) FROM Player AS t1 INNER JOIN Player_Attributes AS t2 ON t1.player_api_id = t2.player_api_id WHERE t1.weight < 130 AND t2.preferred_foot = 'left',"SELECT COUNT(*) AS left_foot_under_130
+FROM Player p
+JOIN Player_Attributes pa ON p.player_api_id = pa.player_api_id
+WHERE p.weight < 130
+  AND pa.preferred_foot = 'left'","columns=['COUNT(DISTINCT t1.id)'] rows=[(9,)]","columns=['left_foot_under_130'] rows=[(93,)]",
+1093,moderate,gold_ambiguous_or_wrong,"The model correctly computes the average overall rating, but the gold query’s result (69) does not match the expected average (≈70.43), indicating the gold answer is likely incorrect or ambiguous.",,,What is the average overall rating of the players born before the year 1986?,"average overall rating = DIVIDE(SUM(overall_rating), COUNT(id)); born before the year 1986 refers to strftime('%Y', birthday) < '1986';","SELECT SUM(t2.overall_rating) / COUNT(t1.id) FROM Player AS t1 INNER JOIN Player_Attributes AS t2 ON t1.player_api_id = t2.player_api_id WHERE SUBSTR(t1.birthday, 1, 4) < '1986'","SELECT AVG(pa.overall_rating) AS average_overall_rating
+FROM Player_Attributes pa
+JOIN Player p ON pa.player_api_id = p.player_api_id
+WHERE strftime('%Y', p.birthday) < '1986'","columns=['SUM(t2.overall_rating) / COUNT(t1.id)'] rows=[(69,)]","columns=['average_overall_rating'] rows=[(70.43160877779393,)]",
+1128,simple,wrong_join,"The prediction never joins Country or Match tables and groups by a player ID instead of country, so it computes average weight per player rather than per country as required.",,,Which country's players have the heaviest average weights?,heaviest average weights refers to MAX(AVG(weight)),SELECT t1.name FROM Country AS t1 INNER JOIN Match AS t2 ON t1.id = t2.country_id INNER JOIN Player AS t3 ON t2.home_player_1 = t3.player_api_id GROUP BY t1.name ORDER BY AVG(t3.weight) DESC LIMIT 1,"SELECT 
+    player_fifa_api_id AS country_id,
+    AVG(weight) AS average_weight
+FROM Player
+GROUP BY player_fifa_api_id
+ORDER BY average_weight DESC
+LIMIT 1","columns=['name'] rows=[('Germany',)]","columns=['country_id', 'average_weight'] rows=[(53012, 243.0)]",country.id; country.name; match.country_id; match.home_player_1
+1135,moderate,wrong_aggregation,"The predicted query orders by potential ASC (lowest potential) while the gold query orders by potential DESC, causing a different result set.",,,Please provide top five football players' IDs who are among the lowest potential players and prefer to use the right foot when attacking.,lowest potential players refers to MIN(potential); prefer to use the right foot when attacking refers to preferred_foot = 'right',SELECT id FROM Player_Attributes WHERE preferred_foot = 'right' ORDER BY potential DESC LIMIT 5,"SELECT player_api_id
+FROM Player_Attributes
+WHERE preferred_foot = 'right'
+ORDER BY potential ASC
+LIMIT 5","columns=['id'] rows=[(33339,), (33340,), (33341,), (33342,), (153454,)]","columns=['player_api_id'] rows=[(41496,), (41496,), (166963,), (166963,), (8893,)]",
+1178,simple,wrong_filter_or_value,"The predicted query omits the `First Date IS NOT NULL` filter, so it may select a patient with a null date, resulting in a different gender than the gold query.",,,What was the gender of the first AORTITIS diagnosed patient?,gender means SEX; 'AORTITIS' refers to Diagnosis;,SELECT SEX FROM Patient WHERE Diagnosis = 'AORTITIS' AND `First Date` IS NOT NULL ORDER BY `First Date` ASC LIMIT 1,"SELECT SEX
+FROM Patient
+WHERE Diagnosis = 'AORTITIS'
+ORDER BY ""First Date""
+LIMIT 1","columns=['SEX'] rows=[('F',)]","columns=['SEX'] rows=[('M',)]",
+1205,moderate,wrong_aggregation,"The predicted query aggregates results into a single Yes/No value using EXISTS, while the gold query returns a row per laboratory record with a true/false case expression.",,,Was the patient with the number 57266's uric acid within a normal range?,uric acid within a normal range refers to UA > 8.0 and SEX = 'M'OR UA > 6.5 and SEX = 'F',SELECT CASE WHEN (T1.SEX = 'F' AND T2.UA > 6.5) OR (T1.SEX = 'M' AND T2.UA > 8.0) THEN true ELSE false END FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T1.ID = 57266,"SELECT 
+    CASE 
+        WHEN EXISTS (
+            SELECT 1
+            FROM Laboratory L
+            JOIN Patient P ON L.ID = P.ID
+            WHERE L.ID = 57266
+              AND (
+                  (P.SEX = 'M' AND L.UA > 8.0) OR
+                  (P.SEX = 'F' AND L.UA > 6.5)
+              )
+        ) THEN 'Yes' 
+        ELSE 'No' 
+    END AS within_normal_range","columns=[""CASE WHEN (T1.SEX = 'F' AND T2.UA > 6.5) OR (T1.SEX = 'M' AND T2.UA > 8.0) THEN true ELSE false END""] rows=[(0,), (0,), (0,), (0,), (0,)] ...","columns=['within_normal_range'] rows=[('Yes',)]",
+1207,moderate,other,"The predicted query returns an extra ID column that the gold query (and the question) does not request, leading to a mismatched result set.",,,"List all patients with their sex and date of birthday, whose AST glutamic oxaloacetic transaminase (GOT) index is within normal range for loboratory examination in 1994.",AST glutamic oxaloacetic transaminase (GOT) index is within normal range refers to GOT < 60; examination in 1994 refers to year(Date) = 1994,"SELECT DISTINCT T1.SEX, T1.Birthday FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.GOT < 60 AND STRFTIME('%Y', T2.Date) = '1994'","SELECT DISTINCT p.ID, p.SEX, p.Birthday
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE l.GOT < 60
+  AND strftime('%Y', l.Date) = '1994'","columns=['SEX', 'Birthday'] rows=[('M', '1937-11-24'), ('M', '1923-07-25'), ('F', '1943-07-06'), ('F', '1941-11-21'), ('F', '1975-02-17')] ...","columns=['ID', 'SEX', 'Birthday'] rows=[(43003, 'M', '1937-11-24'), (57266, 'M', '1923-07-25'), (287861, 'F', '1943-07-06'), (540520, 'F', '1941-11-21'), (912147, 'F', '1975-02-17')] ...",
+1241,challenging,wrong_aggregation,"The prediction counts distinct IDs separately and returns two columns, instead of aggregating with SUM(CASE) and computing the difference as the gold query does (and also uses exclusive < / > filters).",,,"For patients with abnormal platelet level, state the number of patients with lower than normal range. How is it compare to the number of patients with higher than normal range?","abnormal platelet level refers to PLT <= 100 or PLT >= 400; platelet level lower than normal range refers to PLT < 100; calculation = SUBTRACT(SUM(PLT < 100), SUM(PLT > 400)); platelet level higher than normal range refers to PLT > 400;",SELECT SUM(CASE WHEN T2.PLT <= 100 THEN 1 ELSE 0 END) - SUM(CASE WHEN T2.PLT >= 400 THEN 1 ELSE 0 END) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID,"SELECT
+    (SELECT COUNT(DISTINCT ID) FROM Laboratory WHERE PLT < 100) AS lower_than_normal,
+    (SELECT COUNT(DISTINCT ID) FROM Laboratory WHERE PLT > 400) AS higher_than_normal","columns=['SUM(CASE WHEN T2.PLT <= 100 THEN 1 ELSE 0 END) - SUM(CASE WHEN T2.PLT >= 400 THEN 1 ELSE 0 END)'] rows=[(-562,)]","columns=['lower_than_normal', 'higher_than_normal'] rows=[(36, 82)]",patient.id
+1250,moderate,wrong_filter_or_value,"Casting `U-PRO` to INTEGER changes the numeric comparison (e.g., 0.5 becomes 0), so the WHERE clause may filter out rows that the gold query would include.",,,Which patient has a normal proteinuria level and is diagnosed with SLE? Please give his or her patient ID.,normal proteinuria level refers to 0 < `U-PRO` < 30; diagnosed with SLE refers to Diagnosis = 'SLE';,SELECT DISTINCT T1.ID FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.`U-PRO` > 0 AND T2.`U-PRO` < 30 AND T1.Diagnosis = 'SLE',"SELECT DISTINCT p.ID
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE p.Diagnosis = 'SLE'
+  AND CAST(l.`U-PRO` AS INTEGER) > 0
+  AND CAST(l.`U-PRO` AS INTEGER) < 30","columns=['ID'] rows=[(48473,), (250391,), (460574,), (668398,), (1066089,)] ...","columns=['ID'] rows=[(48473,), (250391,), (460574,), (668398,), (1066089,)] ...",
+1271,moderate,gold_ambiguous_or_wrong,"The gold query filters on SSA values ('negative','0') and uses Laboratory.Date, which contradicts the provided evidence (SSA should be '-' or '+-' and the year should be taken from `First Date`).",,,How many patients with a normal anti-SSA came to the hospital before 2000?,"normal anti-SSA refers to SSA IN('-','+-'); came to the hospital before 2000 refers to YEAR(`First Date`) < 2000; Should compute the number of distinct ones","SELECT COUNT(DISTINCT T1.ID) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.SSA IN ('negative', '0') AND STRFTIME('%Y', T2.Date) < '2000'","SELECT COUNT(DISTINCT p.ID) AS patient_count
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE l.SSA IN ('-','+-')
+  AND CAST(strftime('%Y', p.`First Date`) AS INTEGER) < 2000","columns=['COUNT(DISTINCT T1.ID)'] rows=[(58,)]","columns=['patient_count'] rows=[(0,)]",
+1284,moderate,gold_ambiguous_or_wrong,"The gold query orders LDH ASC and picks the first row, returning the lowest LDH < 500, whereas the question asks for the highest LDH in the normal range; the model’s query correctly selects the maximum LDH < 500.",,,"For the patient with the highest lactate dehydrogenase in the normal range, when was his or her data first recorded?",highest lactate dehydrogenase in the normal range refers to MAX(LDH < 500); when the data first recorded refers to MIN(First Date);,SELECT T1.`First Date` FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.LDH < 500 ORDER BY T2.LDH ASC LIMIT 1,"SELECT p.""First Date""
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE l.LDH = (SELECT MAX(LDH) FROM Laboratory WHERE LDH < 500)
+  AND l.LDH < 500
+LIMIT 1","columns=['First Date'] rows=[('1992-05-11',)]","columns=['First Date'] rows=[('1992-09-21',)]",
+1358,simple,gold_ambiguous_or_wrong,"The model returns a single concatenated full_name column, while the gold returns separate first_name and last_name columns; both contain the same data, and the question asks for the full name, making the gold's column choice ambiguous.",,,Who was the first one paid his/her dues? Tell the full name.,"full name refers to first_name, last_name; first paid dues refers to MIN(received_date) where source = 'Dues'","SELECT T1.first_name, T1.last_name FROM member AS T1 INNER JOIN income AS T2 ON T1.member_id = T2.link_to_member WHERE T2.source = 'Dues' ORDER BY T2.date_received LIMIT 1","SELECT m.first_name || ' ' || m.last_name AS full_name
+FROM member m
+JOIN income i ON m.member_id = i.link_to_member
+WHERE i.source = 'Dues'
+ORDER BY i.date_received ASC
+LIMIT 1","columns=['first_name', 'last_name'] rows=[('Edwardo', 'Ing')]","columns=['full_name'] rows=[('Edwardo Ing',)]",
+1382,moderate,schema_linking_miss,"The query filters correctly but selects member_id instead of the required first_name and last_name columns, missing the needed schema fields.",,,"Among the students majored in interior design, who have attended the Community Theater event?",majored in music refers to major_name = 'Interior Design'; 'Community Theater' is the event name;,"SELECT T2.first_name, T2.last_name FROM major AS T1 INNER JOIN member AS T2 ON T1.major_id = T2.link_to_major INNER JOIN attendance AS T3 ON T2.member_id = T3.link_to_member INNER JOIN event AS T4 ON T3.link_to_event = T4.event_id WHERE T4.event_name = 'Community Theater' AND T1.major_name = 'Interior Design'","SELECT DISTINCT m.member_id
+FROM member m
+JOIN major mj ON m.link_to_major = mj.major_id
+JOIN attendance a ON m.member_id = a.link_to_member
+JOIN event e ON a.link_to_event = e.event_id
+WHERE mj.major_name = 'Interior Design'
+  AND e.event_name = 'Community Theater'","columns=['first_name', 'last_name'] rows=[('Amy', 'Firth')]","columns=['member_id'] rows=[('recUdRhbhcEO1Hk5r',)]",member.first_name; member.last_name
+1449,moderate,gold_ambiguous_or_wrong,"The predicted query returns a combined name column and omits the separate first_name and last_name columns, so the result set differs in column layout even though the data matches the intent.",,,What is the name and major of members who had to spend more than a hundred dollars on an expense?,"full name refers to first_name, last_name; major of members refers to major_name; spend more than a hundred dollars on an expense refers to cost > 100","SELECT DISTINCT T1.first_name, T1.last_name, T2.major_name FROM member AS T1 INNER JOIN major AS T2 ON T2.major_id = T1.link_to_major INNER JOIN expense AS T3 ON T1.member_id = T3.link_to_member WHERE T3.cost > 100","SELECT DISTINCT 
+    m.first_name || ' ' || m.last_name AS name,
+    maj.major_name AS major
+FROM member m
+JOIN expense e ON e.link_to_member = m.member_id
+JOIN major maj ON m.link_to_major = maj.major_id
+WHERE e.cost > 100","columns=['first_name', 'last_name', 'major_name'] rows=[('Sacha', 'Harrison', 'Liberal Arts'), ('Elijah', 'Allen', 'Elementary Education')]","columns=['name', 'major'] rows=[('Sacha Harrison', 'Liberal Arts'), ('Elijah Allen', 'Elementary Education')]",
+1455,moderate,gold_ambiguous_or_wrong,"The model returns both budget_id and amount, which is a reasonable answer, but the gold query only selects budget_id, making the gold answer ambiguous or incomplete.",,,"Which budget allowed the most money for water, chips, and cookies?","budget allowed refers to expense_description; expense_description = 'Water, chips, cookies'; most money refers to MAX(cost)","SELECT T2.budget_id FROM expense AS T1 INNER JOIN budget AS T2 ON T1.link_to_budget = T2.budget_id WHERE T1.expense_description = 'Water, chips, cookies' ORDER BY T1.cost DESC LIMIT 1","SELECT b.budget_id, b.amount
+FROM budget AS b
+JOIN expense AS e ON e.link_to_budget = b.budget_id
+WHERE e.expense_description = 'Water, chips, cookies'
+ORDER BY e.cost DESC
+LIMIT 1","columns=['budget_id'] rows=[('rec1bG6HSft7XIvTP',)]","columns=['budget_id', 'amount'] rows=[('rec1bG6HSft7XIvTP', 150)]",
+1460,challenging,gold_ambiguous_or_wrong,"The model returns a concatenated full_name column as requested, while the gold splits the name into first_name and last_name; both are reasonable interpretations, so the discrepancy is due to ambiguous gold output.",,,"Write the full name of the member who spent money for water, veggie tray and supplies and include the cost of it.","full name refers to first_name, last name; spent money for refers expense description; expense_description = 'Water, Veggie tray, supplies'","SELECT T2.first_name, T2.last_name, T1.cost FROM expense AS T1 INNER JOIN member AS T2 ON T1.link_to_member = T2.member_id WHERE T1.expense_description = 'Water, Veggie tray, supplies'","SELECT m.first_name || ' ' || m.last_name AS full_name,
+       e.cost
+FROM expense e
+JOIN member m ON e.link_to_member = m.member_id
+WHERE e.expense_description = 'Water, Veggie tray, supplies'","columns=['first_name', 'last_name', 'cost'] rows=[('Elijah', 'Allen', 28.15)]","columns=['full_name', 'cost'] rows=[('Elijah Allen', 28.15)]",
+1467,simple,gold_ambiguous_or_wrong,"The predicted query returns the same data but with columns in a different order (event_name, total_spent vs SUM, event_name); the gold ordering is not required by the question.",,,Calculate the total amount spent on speaker gifts and list the name of the event they were spent on.,total amount spent = SUM(spent) where category = 'Speaker Gifts',"SELECT SUM(T1.spent), T2.event_name FROM budget AS T1 INNER JOIN event AS T2 ON T1.link_to_event = T2.event_id WHERE T1.category = 'Speaker Gifts' GROUP BY T2.event_name","SELECT
+    e.event_name,
+    SUM(b.spent) AS total_spent
+FROM budget b
+JOIN event e ON b.link_to_event = e.event_id
+WHERE b.category = 'Speaker Gifts'
+GROUP BY e.event_name","columns=['SUM(T1.spent)', 'event_name'] rows=[(0.0, 'April Speaker'), (0.0, 'February Speaker'), (0.0, 'January Speaker'), (0.0, 'March Speaker'), (16.28, 'November Speaker')] ...","columns=['event_name', 'total_spent'] rows=[('April Speaker', 0.0), ('February Speaker', 0.0), ('January Speaker', 0.0), ('March Speaker', 0.0), ('November Speaker', 16.28)] ...",
+1484,simple,wrong_filter_or_value,"The predicted query filters on Segment = 'Other' instead of the required 'Discount', leading to an incorrect count.",,,"How many more ""discount"" gas stations does the Czech Republic have compared to Slovakia?","Czech Republic can be represented as the Country value in gasstations table is 'CZE'; Slovakia can be represented as the Country value in the gasstations table is 'SVK';  Computation of more ""discount"" gas stations= Total no. of discount gas stations in Czech Republic - Total no. of discount gas stations in Slovakia","SELECT SUM(IIF(Country = 'CZE', 1, 0)) - SUM(IIF(Country = 'SVK', 1, 0)) FROM gasstations WHERE Segment = 'Discount'","SELECT 
+    (SELECT COUNT(*) FROM gasstations WHERE Country = 'CZE' AND Segment = 'Other')
+    -
+    (SELECT COUNT(*) FROM gasstations WHERE Country = 'SVK' AND Segment = 'Other')
+    AS MoreDiscountStations","columns=[""SUM(IIF(Country = 'CZE', 1, 0)) - SUM(IIF(Country = 'SVK', 1, 0))""] rows=[(176,)]","columns=['MoreDiscountStations'] rows=[(1724,)]",
+1501,moderate,wrong_join,"The prediction omitted the join to the yearmonth table and filtered on t.Date (the wrong column), so the date condition never matches and returns no rows.",,,"Please list the countries of the gas stations with transactions taken place in June, 2013.",June 2013 refers to '201306'; The first 4 strings of the Date values in the yearmonth table can represent year; The 5th and 6th string of the date can refer to month;,SELECT DISTINCT T2.Country FROM transactions_1k AS T1 INNER JOIN gasstations AS T2 ON T1.GasStationID = T2.GasStationID INNER JOIN yearmonth AS T3 ON T1.CustomerID = T3.CustomerID WHERE T3.Date = '201306',"SELECT DISTINCT g.Country
+FROM transactions_1k AS t
+JOIN gasstations AS g
+  ON t.GasStationID = g.GasStationID
+WHERE substr(replace(t.Date, '-', ''), 1, 6) = '201306'","columns=['Country'] rows=[('CZE',), ('SVK',)]",columns=['Country'] rows=[],
+1512,simple,wrong_aggregation,"The predicted query aggregates total paid as SUM(Amount * Price) whereas the gold query aggregates only SUM(Price), causing a different customer to be returned.",,,Which customer paid the most in 2012/8/25?,'2012/8/25' can be represented by '2012-08-25',SELECT CustomerID FROM transactions_1k WHERE Date = '2012-08-25' GROUP BY CustomerID ORDER BY SUM(Price) DESC LIMIT 1,"SELECT CustomerID
+FROM (
+    SELECT CustomerID, SUM(Amount * Price) AS total_paid
+    FROM transactions_1k
+    WHERE Date = '2012-08-25'
+    GROUP BY CustomerID
+) 
+ORDER BY total_paid DESC
+LIMIT 1","columns=['CustomerID'] rows=[(19182,)]","columns=['CustomerID'] rows=[(7938,)]",
