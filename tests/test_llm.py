@@ -83,3 +83,13 @@ def test_missing_api_key_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SOME_KEY", raising=False)
     with pytest.raises(LLMError, match="SOME_KEY"):
         OpenAICompatLLM(model="m", base_url="http://x", api_key_env="SOME_KEY")
+
+
+def test_spend_limit_block_stops_run_instead_of_failing_question() -> None:
+    body = {"error": {"message": "blocked", "code": "spend_limit_reached"}}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json=body)
+
+    with pytest.raises(RateLimitExhausted, match="blocked the account"):
+        make_llm(handler).complete([{"role": "user", "content": "q"}])

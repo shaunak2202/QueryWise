@@ -1,0 +1,152 @@
+{
+  "schema_linking": {
+    "n": 1503,
+    "table_recall_all_kept": 0.9700598802395209,
+    "column_recall_all_kept": 0.8842315369261478,
+    "column_recall_micro": 0.9659158269116775,
+    "kept_columns_mean": 27.465069860279442,
+    "kept_fraction_mean": 0.4788955266101555,
+    "ex_when_all_gold_columns_kept": {
+      "n": 1329,
+      "correct": 813,
+      "ex": 0.6117381489841986,
+      "ci95": [
+        0.5854025583145221,
+        0.6380737396538751
+      ]
+    },
+    "ex_when_some_gold_column_missed": {
+      "n": 174,
+      "correct": 35,
+      "ex": 0.20114942528735633,
+      "ci95": [
+        0.14367816091954022,
+        0.25862068965517243
+      ]
+    }
+  },
+  "self_correction": {
+    "n": 1503,
+    "first_attempt": {
+      "n": 1503,
+      "correct": 819,
+      "ex": 0.5449101796407185,
+      "ci95": [
+        0.520292747837658,
+        0.5695276114437791
+      ]
+    },
+    "first_attempt_triggers": {
+      "all_null": 15,
+      "error": 24,
+      "empty": 59
+    },
+    "n_retried": 98,
+    "attempts_mean": 1.095808383233533,
+    "fixed": 29,
+    "broken": 0,
+    "net": 29,
+    "fixed_ids": [
+      86,
+      350,
+      440,
+      495,
+      525,
+      542,
+      576,
+      577,
+      633,
+      653,
+      689,
+      769,
+      803,
+      860,
+      913,
+      1017,
+      1063,
+      1108,
+      1173,
+      1196,
+      1292,
+      1294,
+      1315,
+      1316,
+      1317,
+      1350,
+      1371,
+      1431,
+      1526
+    ],
+    "broken_ids": [],
+    "final_still_triggered": 27
+  },
+  "n_expected": 1534,
+  "n_done": 1534,
+  "complete": true,
+  "n_llm_errors": 31,
+  "overall": {
+    "n": 1534,
+    "correct": 848,
+    "ex": 0.5528031290743155,
+    "ci95": [
+      0.5286831812255541,
+      0.5775749674054759
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 925,
+      "correct": 578,
+      "ex": 0.6248648648648648,
+      "ci95": [
+        0.5935135135135136,
+        0.6562162162162162
+      ]
+    },
+    "moderate": {
+      "n": 464,
+      "correct": 203,
+      "ex": 0.4375,
+      "ci95": [
+        0.3922413793103448,
+        0.4827586206896552
+      ]
+    },
+    "challenging": {
+      "n": 145,
+      "correct": 67,
+      "ex": 0.46206896551724136,
+      "ci95": [
+        0.3793103448275862,
+        0.5448275862068965
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.001996007984031936,
+  "latency_s": {
+    "mean": 1.1681673505510182,
+    "p95": 2.932675194833426
+  },
+  "tokens_per_question": {
+    "prompt_mean": 1539.7212242182302,
+    "completion_mean": 332.56753160345977,
+    "reasoning_mean": 259.86360612109115,
+    "total_mean": 1872.2887558216898,
+    "total_p95": 3738.7
+  },
+  "llm_calls_per_question_mean": 1.095808383233533,
+  "cost_usd": {
+    "per_question_mean": 0.0004304987025948103,
+    "total": 0.6470395499999999,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "selfcorrect_full",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}

@@ -1,0 +1,127 @@
+{
+  "schema_linking": {
+    "n": 100,
+    "table_recall_all_kept": 0.99,
+    "column_recall_all_kept": 0.94,
+    "column_recall_micro": 0.9860788863109049,
+    "kept_columns_mean": 27.0,
+    "kept_fraction_mean": 0.5047098948104897,
+    "ex_when_all_gold_columns_kept": {
+      "n": 94,
+      "correct": 53,
+      "ex": 0.5638297872340425,
+      "ci95": [
+        0.4574468085106383,
+        0.6595744680851063
+      ]
+    },
+    "ex_when_some_gold_column_missed": {
+      "n": 6,
+      "correct": 1,
+      "ex": 0.16666666666666666,
+      "ci95": [
+        0.0,
+        0.5
+      ]
+    }
+  },
+  "self_correction": {
+    "n": 100,
+    "first_attempt": {
+      "n": 100,
+      "correct": 50,
+      "ex": 0.5,
+      "ci95": [
+        0.4,
+        0.6
+      ]
+    },
+    "first_attempt_triggers": {
+      "all_null": 1,
+      "empty": 4,
+      "error": 2
+    },
+    "n_retried": 7,
+    "attempts_mean": 1.08,
+    "fixed": 4,
+    "broken": 0,
+    "net": 4,
+    "fixed_ids": [
+      95,
+      438,
+      860,
+      1371
+    ],
+    "broken_ids": [],
+    "final_still_triggered": 0
+  },
+  "n_expected": 100,
+  "n_done": 100,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 100,
+    "correct": 54,
+    "ex": 0.54,
+    "ci95": [
+      0.44,
+      0.64
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 60,
+      "correct": 40,
+      "ex": 0.6666666666666666,
+      "ci95": [
+        0.55,
+        0.7833333333333333
+      ]
+    },
+    "moderate": {
+      "n": 30,
+      "correct": 12,
+      "ex": 0.4,
+      "ci95": [
+        0.23333333333333334,
+        0.5666666666666667
+      ]
+    },
+    "challenging": {
+      "n": 10,
+      "correct": 2,
+      "ex": 0.2,
+      "ci95": [
+        0.0,
+        0.5
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.0,
+  "latency_s": {
+    "mean": 1.0396353261545301,
+    "p95": 2.266100599290803
+  },
+  "tokens_per_question": {
+    "prompt_mean": 1464.33,
+    "completion_mean": 302.44,
+    "reasoning_mean": 230.13,
+    "total_mean": 1766.77,
+    "total_p95": 3419.3999999999996
+  },
+  "llm_calls_per_question_mean": 1.08,
+  "cost_usd": {
+    "per_question_mean": 0.00040111350000000004,
+    "total": 0.040111350000000004,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "selfcorrect_dev100",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}

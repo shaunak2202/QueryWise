@@ -155,3 +155,11 @@ queries in dev, so this risk is small on BIRD dev.
 (linked schema + docs), even though linking's gain was not significant on dev_100. The results
 table is cumulative by design, and the fixed/broken counts isolate the effect of correction
 within the run anyway.
+
+**D28. Account spend blocks now stop a run instead of failing questions.** During `selfcorrect_full`,
+Groq returned HTTP 400 `spend_limit_reached` (an org-level spend alert) for the last 31
+questions. The runner then treated this as a per-question error and recorded 31 `llm_error`
+predictions, which count as incorrect. Account-level blocks (`spend_limit_reached`,
+`insufficient_quota`, HTTP 402) now raise `RateLimitExhausted`, so the run stops and can be resumed.
+The 31 affected questions (q1497–q1533) remain in `results/selfcorrect_full/` as `llm_error` until
+they are re-run with `--retry-errors` at the run's original commit.

@@ -35,6 +35,19 @@ def parse_wait_seconds(value: str | None) -> float | None:
     return h * 3600 + mnt * 60 + s
 
 
+_ACCOUNT_BLOCK_CODES = {"spend_limit_reached", "insufficient_quota", "billing_hard_limit_reached"}
+
+
+def _is_account_block(resp: httpx.Response) -> bool:
+    if resp.status_code not in (400, 402, 403):
+        return False
+    try:
+        code = (resp.json().get("error") or {}).get("code")
+    except ValueError:
+        return False
+    return code in _ACCOUNT_BLOCK_CODES or resp.status_code == 402
+
+
 class OpenAICompatLLM:
     def __init__(
         self,
@@ -105,6 +118,10 @@ class OpenAICompatLLM:
                         )
                 elif resp.status_code >= 500:
                     wait = min(2**attempt, 30)
+                elif _is_account_block(resp):
+                    # Account-wide stop (spend alert, exhausted credits): no question can succeed
+                    # until a human acts, so stop the run instead of failing every question.
+                    raise RateLimitExhausted(f"Provider blocked the account: {last_error}")
                 else:
                     raise LLMError(last_error)
             if attempt < self.max_retries:

@@ -29,7 +29,8 @@ class LLMError(RuntimeError):
 
 
 class RateLimitExhausted(LLMError):
-    """The provider's quota is used up for a long window (e.g. the daily token cap).
+    """The provider's quota is used up for a long window (e.g. the daily token cap), or the account
+    is blocked (e.g. a spend alert), so no further call can succeed without waiting or human action.
 
     The runner catches this, keeps every finished prediction, and exits so the run can be resumed.
     """
