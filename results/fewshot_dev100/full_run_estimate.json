@@ -1,0 +1,29 @@
+{
+  "source_run": "fewshot_dev100",
+  "source_n": 100,
+  "full_n": 1534,
+  "measured_per_question": {
+    "tokens_mean": 2283.58,
+    "llm_calls_mean": 1.1,
+    "latency_s_mean": 1.1189258600300014,
+    "cost_usd_mean": 0.0005008604999999998
+  },
+  "a_groq_free": {
+    "limits": {
+      "rpm": 30,
+      "rpd": 1000,
+      "tpm": 8000,
+      "tpd": 200000
+    },
+    "cost_usd": 0.0,
+    "binding_limit": "tokens/day",
+    "calendar_days": 17.5150586,
+    "calendar_days_rounded_up": 18
+  },
+  "b_groq_developer": {
+    "cost_usd": 0.7683200069999998,
+    "hours_if_unthrottled_sequential": 0.4767867414683395,
+    "tpm_needed_for_that_pace": 122452.08095943574,
+    "note": "Developer-tier limits are unpublished; see console.groq.com/settings/limits"
+  }
+}

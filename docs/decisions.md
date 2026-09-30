@@ -206,3 +206,10 @@ summary in `linking_sweep.json`, so the uncommitted files were committed. No pub
 changed: the README table came from `linking_sweep.json`, and linked EX runs used post-`feb964d`
 code. `build_readme.py` now computes the recall table from the per-question files and flags any
 disagreement with the sweep's summaries.
+
+**D34. `selfcorrect_full` resumed at its original commit; metrics recomputed with current code.**
+The 31 questions blocked by the spend alert (D28) were rerun with `--retry-errors` at `a7ca6f6`,
+so `env.json` stays consistent (one commit, one model). That commit's runner also rewrote
+`metrics.json` without the first-attempt block added in `6d50852`; metrics are derived only from
+`predictions.jsonl`, so they were recomputed with current code (`recompute_metrics`), leaving
+predictions untouched.

@@ -1,0 +1,48 @@
+run_name: fewshot_dev100
+description: 'Few-shot (k=3 similar question/SQL pairs retrieved from the BIRD TRAIN
+  split) on top of self-correction (K=3 attempts: retry on error, timeout, empty or
+  all-NULL result) on top of schema linking: linked schema (top-20 embedding + name
+  + value matches + keys) with BIRD descriptions, sample values and matched stored
+  values.
+
+  '
+data:
+  split: dev
+  data_dir: null
+  subset: data/subsets/dev_100.json
+  limit: null
+llm:
+  backend: groq
+  model: openai/gpt-oss-120b
+  base_url: null
+  api_key_env: GROQ_API_KEY
+  temperature: 0.0
+  max_tokens: 4096
+  reasoning_effort: medium
+  extra_body: {}
+  request_timeout_s: 120.0
+  max_rate_limit_wait_s: 300.0
+  price_input_per_mtok: 0.15
+  price_output_per_mtok: 0.6
+agent:
+  strategy: zero_shot
+  schema_format: annotated
+  sample_rows: 0
+  descriptions: true
+  sample_values: true
+  linking:
+    embedder: BAAI/bge-small-en-v1.5
+    top_k: 20
+    use_names: true
+    use_values: true
+  correction:
+    max_attempts: 3
+    retry_on_error: true
+    retry_on_empty: true
+    retry_on_all_null: true
+  fewshot:
+    k: 3
+    embedder: BAAI/bge-small-en-v1.5
+    train_file: null
+eval:
+  timeout_s: 30.0
