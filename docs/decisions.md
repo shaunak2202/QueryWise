@@ -176,3 +176,13 @@ a (case/space-normalised) question with the *whole* evaluation split, and a test
 the real train/dev files. Examples are labelled in the prompt as coming from other databases. They
 are retrieved by embedding similarity of question + evidence (`bge-small-en-v1.5`); exact duplicate
 train questions are dropped. k=3 was chosen a priori, not tuned.
+
+## Error analysis (Phase 5)
+
+**D31. LLM pre-labels, human spot-checks.** `scripts/error_analysis.py label` asks an LLM (the run's
+own model by default; recorded per label) to put each failure into exactly one of the seven brief
+categories. It sees the question, evidence, gold and predicted SQL, the first rows of both results,
+and which gold columns linking missed. `spotcheck` writes a CSV sample, proportional by category with
+at least 3 per category. `report` computes category counts, the share checked by a human, and
+human–LLM agreement. The labeller may see gold because labelling happens after scoring and never
+feeds predictions.
