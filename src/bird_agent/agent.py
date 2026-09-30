@@ -14,6 +14,7 @@ from pathlib import Path
 from bird_agent.config import AgentConfig, CorrectionConfig
 from bird_agent.dbdocs import load_column_docs
 from bird_agent.executor import ExecResult, execute_sql
+from bird_agent.fewshot import FewShotRetriever, format_examples
 from bird_agent.linker import LinkResult, SchemaLinker
 from bird_agent.llm.base import LLM, Completion, Message
 from bird_agent.prompts import correction_feedback, extract_sql, zero_shot_messages
@@ -71,6 +72,7 @@ class AgentResult:
     wall_s: float = 0.0
     link: LinkResult | None = None
     final_attempt: int = 1  # 1-based index of the attempt whose SQL is submitted
+    fewshot_examples: list[str] = field(default_factory=list)  # "train_db: question", for audit
 
     def to_dict(self) -> dict:
         out: dict = {
@@ -79,6 +81,8 @@ class AgentResult:
             "attempts": [asdict(a) for a in self.attempts],
             "final_attempt": self.final_attempt,
         }
+        if self.fewshot_examples:
+            out["fewshot_examples"] = self.fewshot_examples
         if self.link is not None:
             out["linked_tables"] = sorted(self.link.tables)
             out["linked_columns"] = self.link.columns
@@ -94,6 +98,7 @@ class Agent:
         *,
         exec_timeout_s: float = 30.0,
         linker: SchemaLinker | None = None,
+        fewshot: FewShotRetriever | None = None,
         cache_dir: Path = CACHE_DIR,
     ) -> None:
         self.llm = llm
@@ -111,6 +116,9 @@ class Agent:
                 cache_dir=cache_dir,
             )
         self.linker = linker
+        if cfg.fewshot is not None and fewshot is None:
+            raise ValueError("cfg.fewshot is set: pass a FewShotRetriever (built by run.py)")
+        self.fewshot = fewshot
 
     def build_schema(
         self, question: str, evidence: str, db_path: Path
@@ -164,7 +172,14 @@ class Agent:
     def answer(self, question: str, evidence: str, db_path: Path) -> AgentResult:
         start = time.perf_counter()
         schema, link = self.build_schema(question, evidence, db_path)
-        messages: list[Message] = zero_shot_messages(schema, question, evidence)
+        shots = (
+            self.fewshot.retrieve(question, evidence, self.cfg.fewshot.k)
+            if self.fewshot and self.cfg.fewshot
+            else []
+        )
+        messages: list[Message] = zero_shot_messages(
+            schema, question, evidence, examples=format_examples(shots) if shots else None
+        )
         max_attempts = self.cfg.correction.max_attempts if self.cfg.correction else 1
 
         attempts: list[Attempt] = []
@@ -192,7 +207,14 @@ class Agent:
             ]
 
         final = select_final(attempts)
-        return AgentResult(final.sql, attempts, time.perf_counter() - start, link, final.index)
+        return AgentResult(
+            final.sql,
+            attempts,
+            time.perf_counter() - start,
+            link,
+            final.index,
+            [f"{ex.db_id}: {ex.question}" for ex in shots],
+        )
 
 
 def select_final(attempts: list[Attempt]) -> Attempt:

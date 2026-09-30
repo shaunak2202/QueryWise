@@ -163,3 +163,16 @@ predictions, which count as incorrect. Account-level blocks (`spend_limit_reache
 `insufficient_quota`, HTTP 402) now raise `RateLimitExhausted`, so the run stops and can be resumed.
 The 31 affected questions (q1497–q1533) remain in `results/selfcorrect_full/` as `llm_error` until
 they are re-run with `--retry-errors` at the run's original commit.
+
+## Few-shot retrieval (Phase 4)
+
+**D29. Train questions are fetched without the 8.9 GB archive.** `scripts/download_bird.py --split
+train-questions` reads only `train.json`, `train_gold.sql` and `train_tables.json` from the remote
+`train.zip` using HTTP range requests, and verifies pinned SHA-256s. Train has 9428 questions over 69
+databases, with no database and no exact-question overlap with dev.
+
+**D30. Leakage guard.** `FewShotRetriever` refuses to build if any train example shares a database or
+a (case/space-normalised) question with the *whole* evaluation split, and a test runs this check on
+the real train/dev files. Examples are labelled in the prompt as coming from other databases. They
+are retrieved by embedding similarity of question + evidence (`bge-small-en-v1.5`); exact duplicate
+train questions are dropped. k=3 was chosen a priori, not tuned.

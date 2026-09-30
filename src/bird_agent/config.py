@@ -52,6 +52,14 @@ class CorrectionConfig(_Strict):
     retry_on_all_null: bool = True  # every returned value is NULL (e.g. aggregate over no rows)
 
 
+class FewShotConfig(_Strict):
+    """Few-shot examples retrieved from the BIRD train split (Phase 4)."""
+
+    k: int = 3
+    embedder: str = "BAAI/bge-small-en-v1.5"
+    train_file: Path | None = None  # default: <repo>/data/bird/train/train.json
+
+
 class AgentConfig(_Strict):
     strategy: Literal["zero_shot"] = "zero_shot"
     # "ddl": raw CREATE TABLE statements from sqlite_master (the Phase 1 baseline).
@@ -62,6 +70,7 @@ class AgentConfig(_Strict):
     sample_values: bool = True  # "annotated" only
     linking: LinkingConfig | None = None  # None = full schema, no pruning
     correction: CorrectionConfig | None = None  # None = single attempt
+    fewshot: FewShotConfig | None = None  # None = zero-shot
 
 
 class EvalConfig(_Strict):

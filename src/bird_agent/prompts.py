@@ -23,10 +23,16 @@ question below for the tables provided above.
 -- Question: {question}"""
 
 
-def zero_shot_messages(schema: str, question: str, evidence: str) -> list[Message]:
+def zero_shot_messages(
+    schema: str, question: str, evidence: str, *, examples: str | None = None
+) -> list[Message]:
+    """The generation prompt. ``examples`` (few-shot block from the train split) is prepended;
+    without it the prompt is byte-identical to the zero-shot baseline's."""
     user = ZERO_SHOT_TEMPLATE.format(
         schema=schema, evidence=evidence.strip() or "(none)", question=question.strip()
     )
+    if examples:
+        user = f"{examples}\n\n{user}"
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 

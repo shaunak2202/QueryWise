@@ -35,6 +35,7 @@ from bird_agent.agent import CACHE_DIR, Agent, AgentResult
 from bird_agent.config import RunConfig
 from bird_agent.data import PROJECT_ROOT, BirdExample, BirdSplit, load_examples, load_id_file
 from bird_agent.dbdocs import load_column_docs
+from bird_agent.fewshot import FewShotRetriever, load_train
 from bird_agent.llm import LLM, LLMError, RateLimitExhausted, build_llm
 from bird_agent.metrics import compute_metrics, read_predictions
 from bird_agent.scorer import score_prediction
@@ -125,6 +126,22 @@ def recompute_metrics(run_dir: Path) -> dict[str, Any]:
     return metrics
 
 
+def build_fewshot(cfg: RunConfig) -> FewShotRetriever:
+    """Train-split retriever, checked for leakage against the *whole* evaluation split."""
+    from bird_agent.embed import build_embedder
+
+    fs = cfg.agent.fewshot
+    assert fs is not None
+    eval_all = load_examples(BirdSplit.locate(cfg.data.split, cfg.data.data_dir))
+    return FewShotRetriever(
+        build_embedder(fs.embedder),
+        load_train(fs.train_file) if fs.train_file else load_train(),
+        eval_db_ids={ex.db_id for ex in eval_all},
+        eval_questions={ex.question for ex in eval_all},
+        cache_dir=CACHE_DIR,
+    )
+
+
 def linking_record(ex: BirdExample, split: BirdSplit, result: AgentResult) -> dict | None:
     """Compare the agent's linked schema with the gold SQL's (computed after the agent ran)."""
     if result.link is None:
@@ -183,7 +200,7 @@ def process_example(ex: BirdExample, split: BirdSplit, agent: Agent, timeout_s: 
     agent_out = result.to_dict()
     extra = {
         k: agent_out[k]
-        for k in ("linked_tables", "linked_columns", "matched_values")
+        for k in ("linked_tables", "linked_columns", "matched_values", "fewshot_examples")
         if k in agent_out
     }
     link_eval = linking_record(ex, split, result)
@@ -237,7 +254,12 @@ def run(
         f"{len(todo)} to run"
     )
 
-    agent = Agent(llm or build_llm(cfg.llm), cfg.agent, exec_timeout_s=cfg.eval.timeout_s)
+    fewshot = None
+    if cfg.agent.fewshot is not None:
+        fewshot = build_fewshot(cfg)
+    agent = Agent(
+        llm or build_llm(cfg.llm), cfg.agent, exec_timeout_s=cfg.eval.timeout_s, fewshot=fewshot
+    )
     exit_code = 0
     start = time.perf_counter()
     with pred_path.open("a", encoding="utf-8") as out:
