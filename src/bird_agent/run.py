@@ -55,7 +55,9 @@ def _git(*args: str) -> str | None:
 
 
 def git_state() -> dict[str, Any]:
-    status = _git("status", "--porcelain", "--untracked-files=no")
+    """Commit and dirty flag of the *code*. Outputs under results/ don't count: a run in progress
+    appends to tracked prediction files, which must not mark concurrent runs as dirty."""
+    status = _git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)results")
     return {
         "git_commit": _git("rev-parse", "HEAD"),
         "git_dirty": bool(status) if status is not None else None,

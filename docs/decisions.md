@@ -127,3 +127,9 @@ free. No alternative embedders were compared.
 **D22. The first ~5 minutes of `baseline_full` overlapped with the CPU-heavy linking sweep.** The
 two ran concurrently for about the first 250 questions. Latency is dominated by the API call, so
 the effect should be small, but those questions' latencies may be slightly inflated.
+
+**D23. The `git_dirty` flag covers code only, not `results/`.** An early version checked the whole
+tree. After partial files of the in-progress `baseline_full` run were committed, every append to
+them marked other runs started meanwhile as dirty. `git_state()` now excludes `results/`. The
+one ablation run recorded under the old check (`annotated_plain_dev100`, code at a clean commit)
+was deleted and rerun rather than edited. Results of a run are committed only once it is complete.
