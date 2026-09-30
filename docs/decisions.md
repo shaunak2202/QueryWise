@@ -100,3 +100,30 @@ as 0. Its completion counts appear to include the thinking tokens, but that is n
 **D17. `--limit` / `--subset` overrides get their own run directory** (`<run_name>__limit3`,
 etc.) unless `--run-name` is given, so a smoke test can never share `results/<run_name>/` with
 the real run. The runner also refuses to resume a directory whose saved config differs.
+
+## Schema linking (Phase 2)
+
+**D18. Linker settings are chosen on `dev_100` only, before any accuracy run.** `top_k=20` with all
+signals (embedding + name mentions + value matches + keys) was fixed from the recall sweep in
+`results/linking_eval/linking_sweep.json`. On dev_100 it keeps every gold table for 99% of
+questions and every gold column for 94%, while keeping about half the columns. The remaining 1434 dev
+questions act as a held-out check on that choice, and both are reported. The one heuristic added
+after looking at misses (undeclared join keys: id-like column names shared by two kept tables) was
+motivated by dev_100 misses (q1299, q1302), not by held-out ones.
+
+**D19. Recall is measured against columns referenced by gold SQL**, extracted with sqlglot scope
+analysis (`bird_agent.sql_items`). All 1534 gold queries parse. The metric is strict: e.g. gold
+`COUNT(School)` counts `schools.School` as needed although `COUNT(*)` would be equivalent, so
+recall is a lower bound on what linking actually needs to keep.
+
+**D20. The linking ablation is a 2×2 on dev_100**: {full schema, linked schema} × {no docs, BIRD
+descriptions + sample values}, all in the same synthesised "annotated" CREATE TABLE format. The
+"annotated, no docs" run is the format control against the raw-DDL baseline. "Linked, no docs"
+still shows matched stored values, since value matching is part of linking.
+
+**D21. Embeddings: `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU).** It's small, local and
+free. No alternative embedders were compared.
+
+**D22. The first ~5 minutes of `baseline_full` overlapped with the CPU-heavy linking sweep.** The
+two ran concurrently for about the first 250 questions. Latency is dominated by the API call, so
+the effect should be small, but those questions' latencies may be slightly inflated.

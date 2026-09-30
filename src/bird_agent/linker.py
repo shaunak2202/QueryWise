@@ -23,8 +23,7 @@ import numpy as np
 
 from bird_agent.dbdocs import ColumnDoc, load_column_docs
 from bird_agent.embed import Embedder, cached_embed
-from bird_agent.executor import connect_readonly
-from bird_agent.schema import quote_ident
+from bird_agent.executor import connect_readonly, quote_ident
 
 MAX_INDEXED_VALUES_PER_COLUMN = 50_000
 MAX_VALUE_LEN = 60
@@ -183,4 +182,15 @@ class SchemaLinker:
                     tkey = f"{t_table}.{t_col}".lower()
                     if tkey in by_key:
                         result.add(tkey, "key")
+        # Undeclared join keys: many BIRD databases omit FOREIGN KEY constraints, so an id-like
+        # column name shared by two kept tables (e.g. Patient.ID / Examination.ID) is kept too.
+        pk_names = {d.column.lower() for d in docs if d.is_pk and d.table.lower() in kept}
+        tables_by_col: dict[str, list[ColumnDoc]] = {}
+        for d in docs:
+            if d.table.lower() in kept:
+                tables_by_col.setdefault(d.column.lower(), []).append(d)
+        for name, cols in tables_by_col.items():
+            if len(cols) > 1 and (name.endswith("id") or name in pk_names):
+                for d in cols:
+                    result.add(d.key, "key")
         return result

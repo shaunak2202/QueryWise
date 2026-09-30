@@ -36,6 +36,11 @@ class ExecResult:
         return "timeout" if self.timed_out else "error"
 
 
+def quote_ident(name: str) -> str:
+    """Double-quote an SQLite identifier."""
+    return '"' + name.replace('"', '""') + '"'
+
+
 def connect_readonly(db_path: Path, *, lenient_text: bool = False) -> sqlite3.Connection:
     """Open ``db_path`` read-only.
 

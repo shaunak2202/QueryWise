@@ -36,9 +36,22 @@ class LLMConfig(_Strict):
     price_output_per_mtok: float = 0.0
 
 
+class LinkingConfig(_Strict):
+    embedder: str = "BAAI/bge-small-en-v1.5"
+    top_k: int = 20
+    use_names: bool = True
+    use_values: bool = True
+
+
 class AgentConfig(_Strict):
     strategy: Literal["zero_shot"] = "zero_shot"
-    sample_rows: int = 0  # example rows per table appended to the schema prompt
+    # "ddl": raw CREATE TABLE statements from sqlite_master (the Phase 1 baseline).
+    # "annotated": synthesised CREATE TABLE with per-column BIRD descriptions / sample values.
+    schema_format: Literal["ddl", "annotated"] = "ddl"
+    sample_rows: int = 0  # "ddl" only: example rows per table appended to the schema prompt
+    descriptions: bool = True  # "annotated" only
+    sample_values: bool = True  # "annotated" only
+    linking: LinkingConfig | None = None  # None = full schema, no pruning
 
 
 class EvalConfig(_Strict):

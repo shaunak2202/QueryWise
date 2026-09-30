@@ -31,12 +31,14 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from bird_agent.agent import Agent
+from bird_agent.agent import CACHE_DIR, Agent, AgentResult
 from bird_agent.config import RunConfig
 from bird_agent.data import PROJECT_ROOT, BirdExample, BirdSplit, load_examples, load_id_file
+from bird_agent.dbdocs import load_column_docs
 from bird_agent.llm import LLM, LLMError, RateLimitExhausted, build_llm
 from bird_agent.metrics import compute_metrics, read_predictions
 from bird_agent.scorer import score_prediction
+from bird_agent.sql_items import sql_items
 
 RESULTS_DIR = PROJECT_ROOT / "results"
 EXIT_RATE_LIMITED = 3
@@ -115,6 +117,26 @@ def recompute_metrics(run_dir: Path) -> dict[str, Any]:
     return metrics
 
 
+def linking_record(ex: BirdExample, split: BirdSplit, result: AgentResult) -> dict | None:
+    """Compare the agent's linked schema with the gold SQL's (computed after the agent ran)."""
+    if result.link is None:
+        return None
+    docs = load_column_docs(split.db_path(ex.db_id), split.description_dir(ex.db_id), CACHE_DIR)
+    schema: dict[str, set[str]] = {}
+    for d in docs:
+        schema.setdefault(d.table.lower(), set()).add(d.column.lower())
+    gold = sql_items(ex.gold_sql, schema)
+    kept = set(result.link.columns)
+    return {
+        "gold_tables": sorted(gold.tables),
+        "gold_columns": sorted(gold.columns),
+        "missed_tables": sorted(gold.tables - result.link.tables),
+        "missed_columns": sorted(gold.columns - kept),
+        "n_kept_columns": len(kept),
+        "n_schema_columns": len(docs),
+    }
+
+
 def process_example(ex: BirdExample, split: BirdSplit, agent: Agent, timeout_s: float) -> dict:
     db_path = split.db_path(ex.db_id)
     record: dict[str, Any] = {
@@ -141,7 +163,17 @@ def process_example(ex: BirdExample, split: BirdSplit, agent: Agent, timeout_s: 
 
     score = score_prediction(db_path, result.sql, ex.gold_sql, timeout_s=timeout_s)
     last = result.attempts[-1]
+    agent_out = result.to_dict()
+    extra = {
+        k: agent_out[k]
+        for k in ("linked_tables", "linked_columns", "matched_values")
+        if k in agent_out
+    }
+    link_eval = linking_record(ex, split, result)
+    if link_eval is not None:
+        extra["linking_eval"] = link_eval
     return {
+        **extra,
         **record,
         "status": "done",
         "pred_sql": result.sql,
@@ -151,7 +183,7 @@ def process_example(ex: BirdExample, split: BirdSplit, agent: Agent, timeout_s: 
         "gold_error": score.gold_error,
         "n_pred_rows": score.n_pred_rows,
         "n_gold_rows": score.n_gold_rows,
-        "attempts": result.to_dict()["attempts"],
+        "attempts": agent_out["attempts"],
         "wall_s": result.wall_s,
     }
 

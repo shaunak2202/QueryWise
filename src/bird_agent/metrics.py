@@ -86,7 +86,9 @@ def compute_metrics(
     ]
 
     final_error = [p for p in scored if p["attempts"] and not p["attempts"][-1]["exec_ok"]]
+    linked = [p for p in scored if "linking_eval" in p]
     return {
+        "schema_linking": linking_summary(linked) if linked else None,
         "n_expected": len(expected_ids),
         "n_done": len(done),
         "complete": len(done) == len(expected_ids),
@@ -118,6 +120,29 @@ def compute_metrics(
             "seed": BOOTSTRAP_SEED,
             "method": "percentile",
         },
+    }
+
+
+def linking_summary(preds: list[dict[str, Any]]) -> dict[str, Any]:
+    """Schema-linking recall against the tables/columns referenced by gold SQL."""
+    evals = [p["linking_eval"] for p in preds]
+    n_gold_cols = sum(len(e["gold_columns"]) for e in evals)
+    full = [p["correct"] for p in preds if not p["linking_eval"]["missed_columns"]]
+    partial = [p["correct"] for p in preds if p["linking_eval"]["missed_columns"]]
+    return {
+        "n": len(evals),
+        "table_recall_all_kept": sum(not e["missed_tables"] for e in evals) / len(evals),
+        "column_recall_all_kept": sum(not e["missed_columns"] for e in evals) / len(evals),
+        "column_recall_micro": (
+            1 - sum(len(e["missed_columns"]) for e in evals) / n_gold_cols if n_gold_cols else None
+        ),
+        "kept_columns_mean": float(np.mean([e["n_kept_columns"] for e in evals])),
+        "kept_fraction_mean": float(
+            np.mean([e["n_kept_columns"] / e["n_schema_columns"] for e in evals])
+        ),
+        # EX split by whether linking kept every gold column (a miss need not be fatal).
+        "ex_when_all_gold_columns_kept": accuracy_block(full),
+        "ex_when_some_gold_column_missed": accuracy_block(partial),
     }
 
 

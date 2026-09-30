@@ -1,0 +1,21 @@
+run_name: annotated_docs_dev100
+description: >
+  Ablation (enrichment only): full schema with BIRD column descriptions and sample values, no pruning.
+data:
+  split: dev
+  subset: data/subsets/dev_100.json
+llm:
+  backend: groq
+  model: openai/gpt-oss-120b
+  temperature: 0.0
+  max_tokens: 4096
+  reasoning_effort: medium
+  price_input_per_mtok: 0.15
+  price_output_per_mtok: 0.60
+agent:
+  strategy: zero_shot
+  schema_format: annotated
+  descriptions: true
+  sample_values: true
+eval:
+  timeout_s: 30.0

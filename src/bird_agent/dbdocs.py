@@ -14,8 +14,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from bird_agent.executor import connect_readonly
-from bird_agent.schema import quote_ident
+from bird_agent.executor import connect_readonly, quote_ident
 
 SAMPLE_VALUES = 3
 MAX_VALUE_CHARS = 60

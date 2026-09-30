@@ -72,6 +72,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--embedder", default="BAAI/bge-small-en-v1.5")
     parser.add_argument("--top-k", type=int, nargs="+", default=[5, 10, 15, 20, 30])
+    parser.add_argument("--signals", nargs="+", default=["embed", "embed+names", "all"])
     args = parser.parse_args()
 
     split = BirdSplit.locate("dev")
@@ -82,6 +83,7 @@ def main() -> int:
 
     sweep = []
     variants = {"embed": (False, False), "embed+names": (True, False), "all": (True, True)}
+    variants = {v: variants[v] for v in args.signals}
     for k, (variant, (names, values)) in itertools.product(args.top_k, variants.items()):
         linker = SchemaLinker(embedder, top_k=k, use_names=names, use_values=values)
         rows = evaluate(linker, examples, split)
