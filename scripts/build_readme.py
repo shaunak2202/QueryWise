@@ -205,7 +205,8 @@ def correction_section() -> list[str]:
     """Fixed vs broken by self-correction, against each question's own first attempt."""
     lines = [
         "**Self-correction** (retry on error / timeout / empty / all-NULL result, up to 3 "
-        "attempts; *fixed* = first attempt wrong, final right; *broken* = the reverse)",
+        "attempts; *fixed* = first attempt wrong, final right; *broken* = the reverse; both EX "
+        "columns use the questions whose LLM calls succeeded)",
         "",
         "| run | first-attempt EX | final EX | questions retried | fixed | broken | net |",
         "|---|---|---|---|---|---|---|",
@@ -218,7 +219,8 @@ def correction_section() -> list[str]:
             continue
         partial = "" if m["complete"] else f" (partial: {m['n_done']}/{m['n_expected']})"
         lines.append(
-            f"| `{run_name}`{partial} | {fmt_acc(sc['first_attempt'])} | {fmt_acc(m['overall'])} "
+            f"| `{run_name}`{partial} | {fmt_acc(sc['first_attempt'])} "
+            f"| {fmt_acc(sc['final_attempt'])} "
             f"| {sc['n_retried']} / {sc['n']} | {sc['fixed']} | {sc['broken']} "
             f"| {sc['net']:+d} |"
         )

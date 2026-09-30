@@ -36,6 +36,15 @@
         0.6
       ]
     },
+    "final_attempt": {
+      "n": 100,
+      "correct": 54,
+      "ex": 0.54,
+      "ci95": [
+        0.44,
+        0.64
+      ]
+    },
     "first_attempt_triggers": {
       "all_null": 1,
       "empty": 4,

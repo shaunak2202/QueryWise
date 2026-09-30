@@ -139,7 +139,9 @@ def correction_summary(preds: list[dict[str, Any]]) -> dict[str, Any] | None:
     broken = [p["question_id"] for p in preds if not p["correct"] and p["first_attempt_correct"]]
     return {
         "n": len(preds),
+        # Same questions for both, so first -> final is a like-for-like comparison.
         "first_attempt": accuracy_block([p["first_attempt_correct"] for p in preds]),
+        "final_attempt": accuracy_block([p["correct"] for p in preds]),
         "first_attempt_triggers": first_triggers,
         "n_retried": len(retried),
         "attempts_mean": float(np.mean([len(p["attempts"]) for p in preds])),

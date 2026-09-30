@@ -78,12 +78,12 @@ EX = execution accuracy under BIRD's official rule. CIs: percentile bootstrap ov
 | all gold columns kept | 1359 | 55.5 | 58.1 | 57.7 |
 | some gold column missed | 175 | 40.0 | 18.3 | 14.9 |
 
-**Self-correction** (retry on error / timeout / empty / all-NULL result, up to 3 attempts; *fixed* = first attempt wrong, final right; *broken* = the reverse)
+**Self-correction** (retry on error / timeout / empty / all-NULL result, up to 3 attempts; *fixed* = first attempt wrong, final right; *broken* = the reverse; both EX columns use the questions whose LLM calls succeeded)
 
 | run | first-attempt EX | final EX | questions retried | fixed | broken | net |
 |---|---|---|---|---|---|---|
 | `selfcorrect_dev100` | 50.0 [40.0, 60.0] | 54.0 [44.0, 64.0] | 7 / 100 | 4 | 0 | +4 |
-| `selfcorrect_full` | 54.5 [52.0, 57.0] | 55.3 [52.9, 57.8] | 98 / 1503 | 29 | 0 | +29 |
+| `selfcorrect_full` | 54.5 [52.0, 57.0] | 56.4 [54.0, 58.9] | 98 / 1503 | 29 | 0 | +29 |
 
 Gold-SQL check (`results/_gold_check/`): of 1534 gold queries, 0 error and 2 exceed the official 30 s timeout (q518, q701); those questions score 0 for every configuration.
 <!-- RESULTS:END -->
