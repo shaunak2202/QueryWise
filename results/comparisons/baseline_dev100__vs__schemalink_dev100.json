@@ -1,0 +1,34 @@
+{
+  "base": "baseline_dev100",
+  "other": "schemalink_dev100",
+  "n_common": 100,
+  "ex_base": 0.47,
+  "ex_other": 0.5,
+  "diff": 0.030000000000000027,
+  "diff_ci95_paired_bootstrap": [
+    -0.040000000000000036,
+    0.10999999999999999
+  ],
+  "fixed": 9,
+  "broken": 6,
+  "mcnemar_exact_p": 0.60723876953125,
+  "fixed_ids": [
+    66,
+    105,
+    137,
+    424,
+    427,
+    615,
+    1134,
+    1321,
+    1434
+  ],
+  "broken_ids": [
+    123,
+    170,
+    531,
+    750,
+    884,
+    999
+  ]
+}

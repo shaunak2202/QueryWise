@@ -1,0 +1,97 @@
+{
+  "schema_linking": {
+    "n": 100,
+    "table_recall_all_kept": 0.99,
+    "column_recall_all_kept": 0.94,
+    "column_recall_micro": 0.9860788863109049,
+    "kept_columns_mean": 27.0,
+    "kept_fraction_mean": 0.5047098948104897,
+    "ex_when_all_gold_columns_kept": {
+      "n": 94,
+      "correct": 49,
+      "ex": 0.5212765957446809,
+      "ci95": [
+        0.4148936170212766,
+        0.6170212765957447
+      ]
+    },
+    "ex_when_some_gold_column_missed": {
+      "n": 6,
+      "correct": 1,
+      "ex": 0.16666666666666666,
+      "ci95": [
+        0.0,
+        0.5
+      ]
+    }
+  },
+  "n_expected": 100,
+  "n_done": 100,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 100,
+    "correct": 50,
+    "ex": 0.5,
+    "ci95": [
+      0.4,
+      0.6
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 60,
+      "correct": 36,
+      "ex": 0.6,
+      "ci95": [
+        0.48333333333333334,
+        0.7166666666666667
+      ]
+    },
+    "moderate": {
+      "n": 30,
+      "correct": 11,
+      "ex": 0.36666666666666664,
+      "ci95": [
+        0.2,
+        0.5333333333333333
+      ]
+    },
+    "challenging": {
+      "n": 10,
+      "correct": 3,
+      "ex": 0.3,
+      "ci95": [
+        0.0,
+        0.6
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.01,
+  "latency_s": {
+    "mean": 0.9992301942314953,
+    "p95": 1.7915818576700986
+  },
+  "tokens_per_question": {
+    "prompt_mean": 1334.08,
+    "completion_mean": 265.07,
+    "reasoning_mean": 199.32,
+    "total_mean": 1599.15,
+    "total_p95": 2211.15
+  },
+  "llm_calls_per_question_mean": 1.0,
+  "cost_usd": {
+    "per_question_mean": 0.000359154,
+    "total": 0.0359154,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "schemalink_dev100",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}

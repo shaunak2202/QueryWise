@@ -1,0 +1,36 @@
+{
+  "base": "annotated_plain_dev100",
+  "other": "schemalink_dev100",
+  "n_common": 100,
+  "ex_base": 0.47,
+  "ex_other": 0.5,
+  "diff": 0.030000000000000027,
+  "diff_ci95_paired_bootstrap": [
+    -0.04999999999999999,
+    0.11000000000000004
+  ],
+  "fixed": 10,
+  "broken": 7,
+  "mcnemar_exact_p": 0.629058837890625,
+  "fixed_ids": [
+    66,
+    105,
+    137,
+    424,
+    427,
+    615,
+    1134,
+    1321,
+    1400,
+    1434
+  ],
+  "broken_ids": [
+    123,
+    170,
+    531,
+    750,
+    834,
+    884,
+    999
+  ]
+}

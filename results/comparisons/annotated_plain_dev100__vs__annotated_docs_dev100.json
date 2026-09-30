@@ -1,0 +1,32 @@
+{
+  "base": "annotated_plain_dev100",
+  "other": "annotated_docs_dev100",
+  "n_common": 100,
+  "ex_base": 0.47,
+  "ex_other": 0.52,
+  "diff": 0.050000000000000044,
+  "diff_ci95_paired_bootstrap": [
+    -0.020000000000000018,
+    0.12
+  ],
+  "fixed": 9,
+  "broken": 4,
+  "mcnemar_exact_p": 0.266845703125,
+  "fixed_ids": [
+    66,
+    105,
+    137,
+    424,
+    615,
+    972,
+    1134,
+    1321,
+    1400
+  ],
+  "broken_ids": [
+    268,
+    531,
+    750,
+    834
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "schema_linking": {
+    "n": 100,
+    "table_recall_all_kept": 0.99,
+    "column_recall_all_kept": 0.94,
+    "column_recall_micro": 0.9860788863109049,
+    "kept_columns_mean": 27.0,
+    "kept_fraction_mean": 0.5047098948104897,
+    "ex_when_all_gold_columns_kept": {
+      "n": 94,
+      "correct": 50,
+      "ex": 0.5319148936170213,
+      "ci95": [
+        0.425531914893617,
+        0.6276595744680851
+      ]
+    },
+    "ex_when_some_gold_column_missed": {
+      "n": 6,
+      "correct": 2,
+      "ex": 0.3333333333333333,
+      "ci95": [
+        0.0,
+        0.6666666666666666
+      ]
+    }
+  },
+  "n_expected": 100,
+  "n_done": 100,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 100,
+    "correct": 52,
+    "ex": 0.52,
+    "ci95": [
+      0.42,
+      0.62
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 60,
+      "correct": 40,
+      "ex": 0.6666666666666666,
+      "ci95": [
+        0.55,
+        0.7833333333333333
+      ]
+    },
+    "moderate": {
+      "n": 30,
+      "correct": 9,
+      "ex": 0.3,
+      "ci95": [
+        0.13333333333333333,
+        0.4666666666666667
+      ]
+    },
+    "challenging": {
+      "n": 10,
+      "correct": 3,
+      "ex": 0.3,
+      "ci95": [
+        0.0,
+        0.6
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.0,
+  "latency_s": {
+    "mean": 0.8624781628977507,
+    "p95": 1.642302456498146
+  },
+  "tokens_per_question": {
+    "prompt_mean": 467.57,
+    "completion_mean": 279.48,
+    "reasoning_mean": 212.68,
+    "total_mean": 747.05,
+    "total_p95": 1147.3
+  },
+  "llm_calls_per_question_mean": 1.0,
+  "cost_usd": {
+    "per_question_mean": 0.00023782349999999997,
+    "total": 0.023782349999999997,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "schemalink_nodocs_dev100",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}
