@@ -1,0 +1,25 @@
+{
+  "run": "fewshot_full",
+  "post_hoc": true,
+  "note": "guard result was not recorded at run time; re-checked afterwards",
+  "guard_rerun": {
+    "n_train": 9428,
+    "n_train_dbs": 69,
+    "n_eval_dbs": 11,
+    "n_eval_questions": 1533,
+    "db_overlap": [],
+    "question_overlap": 0,
+    "passed": true
+  },
+  "retrieved_examples": {
+    "n_examples_in_prompts": 4602,
+    "from_eval_database": 0,
+    "question_in_eval_split": 0,
+    "not_found_in_train_file": 0
+  },
+  "passed": true,
+  "train_file": "data/bird/train/train.json",
+  "train_sha256": "abf17d3def22f56f41b3e139b94bba3fa4a986280abcbf6df2d7f30150695520",
+  "git_commit": "8f746699099cfd9e999b36a4fa123c40f8675b9c",
+  "git_dirty": true
+}

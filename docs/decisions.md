@@ -213,3 +213,15 @@ so `env.json` stays consistent (one commit, one model). That commit's runner als
 `metrics.json` without the first-attempt block added in `6d50852`; metrics are derived only from
 `predictions.jsonl`, so they were recomputed with current code (`recompute_metrics`), leaving
 predictions untouched.
+
+**D35. The few-shot leakage guard's result is recorded; README row contents are generated.** The
+guard (D30) always ran before the first question and aborted on any overlap, but its result was
+not written anywhere, so a finished run implied a pass without showing one. The runner now builds
+the retriever before writing `env.json` and records the guard's counts, overlaps and the train
+file's SHA-256 in each session (`fewshot_leakage_check`). `fewshot_dev100` and `fewshot_full`
+predate this; `scripts/check_fewshot_leakage.py` re-ran the guard for them and checked every
+example they put in a prompt against dev (none from a dev database or matching a dev question; all
+found in the pinned train file), written to their `leakage_check.json` with `post_hoc: true`.
+Their `env.json` files were not edited. README row labels ("+ self-correction", ...) implied a
+chain that ablation rows interrupted; each row now states what its run contains, generated from
+its recorded `config.yaml`.

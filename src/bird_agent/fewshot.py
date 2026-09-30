@@ -50,6 +50,25 @@ def _norm(q: str) -> str:
     return " ".join(q.lower().split())
 
 
+def leakage_check(
+    train: list[TrainExample], eval_db_ids: set[str], eval_questions: set[str]
+) -> dict:
+    """Overlap between the train index and the *whole* evaluation split (databases, and
+    case/space-normalised questions). ``passed`` is True only if both overlaps are empty."""
+    db_overlap = sorted({ex.db_id for ex in train} & eval_db_ids)
+    eval_norm = {_norm(q) for q in eval_questions}
+    question_overlap = sum(_norm(ex.question) in eval_norm for ex in train)
+    return {
+        "n_train": len(train),
+        "n_train_dbs": len({ex.db_id for ex in train}),
+        "n_eval_dbs": len(eval_db_ids),
+        "n_eval_questions": len(eval_questions),
+        "db_overlap": db_overlap,
+        "question_overlap": question_overlap,
+        "passed": not db_overlap and not question_overlap,
+    }
+
+
 class FewShotRetriever:
     def __init__(
         self,
@@ -60,13 +79,15 @@ class FewShotRetriever:
         eval_questions: set[str],
         cache_dir: Path,
     ) -> None:
-        overlap_db = {ex.db_id for ex in train} & eval_db_ids
-        if overlap_db:
-            raise LeakageError(f"train examples use evaluation databases: {sorted(overlap_db)}")
-        eval_norm = {_norm(q) for q in eval_questions}
-        leaked = [ex.question for ex in train if _norm(ex.question) in eval_norm]
-        if leaked:
-            raise LeakageError(f"{len(leaked)} train questions also appear in the eval split")
+        self.leakage = leakage_check(train, eval_db_ids, eval_questions)
+        if self.leakage["db_overlap"]:
+            raise LeakageError(
+                f"train examples use evaluation databases: {self.leakage['db_overlap']}"
+            )
+        if self.leakage["question_overlap"]:
+            raise LeakageError(
+                f"{self.leakage['question_overlap']} train questions also appear in the eval split"
+            )
 
         # Drop exact duplicate questions so the k examples aren't copies of one another.
         seen: set[str] = set()

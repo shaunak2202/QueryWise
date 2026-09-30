@@ -16,6 +16,7 @@ from bird_agent.fewshot import (
     LeakageError,
     TrainExample,
     format_examples,
+    leakage_check,
     load_train,
 )
 from bird_agent.prompts import zero_shot_messages
@@ -97,3 +98,11 @@ def test_real_train_split_has_no_dev_leakage(tmp_path: Path) -> None:
         eval_questions={d.question for d in dev},
         cache_dir=tmp_path,
     )
+
+
+def test_leakage_check_reports_overlaps() -> None:
+    ok = leakage_check(TRAIN, {"toy"}, {"question 0"})
+    assert ok["passed"] and ok["db_overlap"] == [] and ok["question_overlap"] == 0
+    assert (ok["n_train"], ok["n_train_dbs"]) == (4, 2)
+    bad = leakage_check(TRAIN, {"shop"}, {"HOW many movies were released in 1999?"})
+    assert not bad["passed"] and bad["db_overlap"] == ["shop"] and bad["question_overlap"] == 2

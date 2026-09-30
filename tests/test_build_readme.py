@@ -82,3 +82,42 @@ def test_recall_table_is_computed_from_per_question_files(
     # The sweep's held-out summary (100% columns) disagrees with the file, so it is flagged.
     assert "disagree" in text and "k5_all/dev_heldout_1434" in text
     assert "k5_all/dev_100" not in text
+
+
+def test_row_label_comes_from_run_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build_readme, "RESULTS", tmp_path)
+    (tmp_path / "r").mkdir()
+    agent = {
+        "schema_format": "annotated",
+        "descriptions": True,
+        "sample_values": True,
+        "linking": {"top_k": 20},
+        "correction": {"max_attempts": 3},
+        "fewshot": {"k": 3},
+    }
+    (tmp_path / "r" / "config.yaml").write_text(json.dumps({"agent": agent}))  # JSON is YAML
+    assert build_readme.describe("r") == (
+        "annotated schema + column docs + schema linking (top-20) + self-correction (≤3 "
+        "attempts) + few-shot (k=3, train)"
+    )
+    (tmp_path / "r" / "config.yaml").write_text(json.dumps({"agent": {"strategy": "zero_shot"}}))
+    assert build_readme.describe("r") == "raw DDL"
+    assert build_readme.row("stack", "r").startswith("| stack: raw DDL | TBD |")
+    assert build_readme.describe("missing") is None
+
+
+def test_leakage_line_prefers_run_time_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(build_readme, "RESULTS", tmp_path)
+    for run in ("a", "b", "c"):
+        (tmp_path / run).mkdir()
+    rec = {"sessions": [{"fewshot_leakage_check": {"passed": True}}]}
+    (tmp_path / "a" / "env.json").write_text(json.dumps(rec))
+    (tmp_path / "b" / "env.json").write_text(json.dumps({"sessions": [{}]}))
+    (tmp_path / "b" / "leakage_check.json").write_text(json.dumps({"passed": True}))
+    (tmp_path / "c" / "env.json").write_text(json.dumps({"sessions": [{}]}))
+    line = build_readme.leakage_line(["a", "b", "c"])
+    assert "`a` passed (`results/a/env.json`)" in line
+    assert "`b` passed (`results/b/leakage_check.json`, checked post hoc)" in line
+    assert "`c` unknown (not recorded)" in line

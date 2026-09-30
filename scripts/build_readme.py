@@ -16,39 +16,51 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 RESULTS = ROOT / "results"
 START, END = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
 TUNING_SUBSET = ROOT / "data" / "subsets" / "dev_100.json"
 
-# (row label, run_name) per table. Add a row here when a new configuration is introduced.
+# (role, run_name) per table. Add a row here when a new configuration is introduced. What a row
+# contains is generated from the run's recorded config.yaml (see `describe`), never hand-typed.
 TABLES: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "Full BIRD dev (1534 questions)",
         [
-            ("Zero-shot baseline (raw DDL)", "baseline_full"),
-            ("ablation: annotated format, no docs", "annotated_plain_full"),
-            ("ablation: + BIRD docs, full schema", "annotated_docs_full"),
-            ("ablation: linked schema, no docs", "schemalink_nodocs_full"),
-            ("+ schema linking (linked + docs)", "schemalink_full"),
-            ("+ self-correction", "selfcorrect_full"),
-            ("+ few-shot (train)", "fewshot_full"),
+            ("baseline", "baseline_full"),
+            ("ablation", "annotated_plain_full"),
+            ("ablation", "annotated_docs_full"),
+            ("ablation", "schemalink_nodocs_full"),
+            ("stack", "schemalink_full"),
+            ("stack", "selfcorrect_full"),
+            ("stack", "fewshot_full"),
         ],
     ),
     (
         "Iteration subset `dev_100` (60 simple / 30 moderate / 10 challenging)",
         [
-            ("Zero-shot baseline (raw DDL)", "baseline_dev100"),
-            ("ablation: annotated format, no docs", "annotated_plain_dev100"),
-            ("ablation: + BIRD docs, full schema", "annotated_docs_dev100"),
-            ("ablation: linked schema, no docs", "schemalink_nodocs_dev100"),
-            ("+ schema linking (linked + docs)", "schemalink_dev100"),
-            ("+ self-correction", "selfcorrect_dev100"),
-            ("+ few-shot (train)", "fewshot_dev100"),
+            ("baseline", "baseline_dev100"),
+            ("ablation", "annotated_plain_dev100"),
+            ("ablation", "annotated_docs_dev100"),
+            ("ablation", "schemalink_nodocs_dev100"),
+            ("stack", "schemalink_dev100"),
+            ("stack", "selfcorrect_dev100"),
+            ("stack", "fewshot_dev100"),
         ],
     ),
 ]
+COMPONENTS_LEGEND = (
+    "Row contents are generated from each run's `config.yaml`. *Raw DDL* = the database's CREATE "
+    "TABLE statements; *annotated schema* = CREATE TABLE statements rebuilt from column metadata "
+    "(types, keys); *column docs* = BIRD's per-column descriptions and sample values, as a "
+    "comment on each column; *schema linking (top-k)* = pruned to "
+    "the top-k embedding matches plus name/value matches and join keys; *self-correction* = retry "
+    "with execution feedback on error / timeout / empty / all-NULL results; *few-shot* = k "
+    "similar question/SQL pairs from the BIRD **train** split (other databases)."
+)
 
 TBD = "TBD"
 
@@ -72,7 +84,35 @@ def fmt_num(value: float | None, spec: str) -> str:
     return TBD if value is None else format(value, spec)
 
 
+def describe(run_name: str) -> str | None:
+    """What a run contains, read from its recorded config.yaml (None if the run doesn't exist)."""
+    path = RESULTS / run_name / "config.yaml"
+    if not path.exists():
+        return None
+    agent = yaml.safe_load(path.read_text())["agent"]
+    parts = ["annotated schema" if agent.get("schema_format") == "annotated" else "raw DDL"]
+    docs = [
+        name
+        for key, name in (("descriptions", "descriptions"), ("sample_values", "sample values"))
+        if agent.get(key)
+    ]
+    if len(docs) == 2:
+        parts.append("column docs")
+    elif docs:
+        parts.append(f"column {docs[0]}")
+    if agent.get("linking"):
+        parts.append(f"schema linking (top-{agent['linking']['top_k']})")
+    if agent.get("correction"):
+        parts.append(f"self-correction (≤{agent['correction']['max_attempts']} attempts)")
+    if agent.get("fewshot"):
+        parts.append(f"few-shot (k={agent['fewshot']['k']}, train)")
+    return " + ".join(parts)
+
+
 def row(label: str, run_name: str) -> str:
+    contents = describe(run_name)
+    if contents is not None:
+        label = f"{label}: {contents}"
     m = load_metrics(run_name)
     if m is None:
         return f"| {label} | {' | '.join([TBD] * 8)} |"
@@ -96,6 +136,39 @@ def row(label: str, run_name: str) -> str:
         fmt_num(m["cost_usd"]["per_question_mean"], ".5f"),
     ]
     return f"| {name} | {' | '.join(cells)} |"
+
+
+def leakage_line(runs: list[str]) -> str:
+    """Train/dev leakage guard result per few-shot run, from env.json (recorded when the run
+    started) or, for runs made before that was recorded, the post-hoc leakage_check.json."""
+    items = []
+    for run in runs:
+        env_path, post = RESULTS / run / "env.json", RESULTS / run / "leakage_check.json"
+        if not env_path.exists():
+            continue
+        recs = [
+            s["fewshot_leakage_check"]
+            for s in json.loads(env_path.read_text()).get("sessions", [])
+            if "fewshot_leakage_check" in s
+        ]
+        if recs:
+            ok, where = all(r["passed"] for r in recs), f"`results/{run}/env.json`"
+        elif post.exists():
+            ok, where = (
+                json.loads(post.read_text())["passed"],
+                f"`results/{run}/leakage_check.json`",
+            )
+            where += ", checked post hoc"
+        else:
+            ok, where = None, "not recorded"
+        verdict = {True: "passed", False: "FAILED", None: "unknown"}[ok]
+        items.append(f"`{run}` {verdict} ({where})")
+    if not items:
+        return ""
+    return (
+        "Few-shot train/dev leakage guard (no shared database or question with the whole dev "
+        "split; every retrieved example comes from train): " + "; ".join(items) + "."
+    )
 
 
 def gold_check_line() -> str:
@@ -278,7 +351,17 @@ def render() -> str:
         "questions, 10,000 resamples. Per-tier numbers on `dev_100` rest on 60 / 30 / 10 "
         "questions and are very noisy. Latency excludes client-side rate-limit waits. "
         "† = dirty git tree or resumed across commits/models (see the run's `env.json`).",
+        "",
+        COMPONENTS_LEGEND,
     ]
+    fewshot_runs = [
+        name
+        for _, rows in TABLES
+        for _, name in rows
+        if describe(name) and "few-shot" in describe(name)
+    ]
+    if line := leakage_line(fewshot_runs):
+        parts += ["", line]
     parts += ["", *comparisons_section()]
     parts += ["", *linking_section()]
     if split := linking_split_section():

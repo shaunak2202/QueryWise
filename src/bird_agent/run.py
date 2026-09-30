@@ -17,6 +17,7 @@ can be resumed later with the identical command.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import platform
 import sqlite3
@@ -35,7 +36,7 @@ from bird_agent.agent import CACHE_DIR, Agent, AgentResult
 from bird_agent.config import RunConfig
 from bird_agent.data import PROJECT_ROOT, BirdExample, BirdSplit, load_examples, load_id_file
 from bird_agent.dbdocs import load_column_docs
-from bird_agent.fewshot import FewShotRetriever, load_train
+from bird_agent.fewshot import DEFAULT_TRAIN_FILE, FewShotRetriever, load_train
 from bird_agent.llm import LLM, LLMError, RateLimitExhausted, build_llm
 from bird_agent.metrics import compute_metrics, read_predictions
 from bird_agent.scorer import score_prediction
@@ -142,6 +143,21 @@ def build_fewshot(cfg: RunConfig) -> FewShotRetriever:
     )
 
 
+def fewshot_record(cfg: RunConfig, fewshot: FewShotRetriever) -> dict[str, Any]:
+    """The leakage guard's result plus the exact train file it ran on."""
+    fs = cfg.agent.fewshot
+    assert fs is not None
+    path = Path(fs.train_file) if fs.train_file else DEFAULT_TRAIN_FILE
+    return {
+        **fewshot.leakage,
+        "eval_split": cfg.data.split,
+        "train_file": str(
+            path.relative_to(PROJECT_ROOT) if path.is_relative_to(PROJECT_ROOT) else path
+        ),
+        "train_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
 def linking_record(ex: BirdExample, split: BirdSplit, result: AgentResult) -> dict | None:
     """Compare the agent's linked schema with the gold SQL's (computed after the agent ran)."""
     if result.link is None:
@@ -242,7 +258,13 @@ def run(
         )
         return 2
     cfg_path.write_text(cfg.to_yaml())
-    _write_env(run_dir, environment_info(cfg))
+    # Built before env.json is written so the leakage guard's result is recorded with the session;
+    # a failed guard raises LeakageError and the run never starts.
+    fewshot = build_fewshot(cfg) if cfg.agent.fewshot is not None else None
+    session = environment_info(cfg)
+    if fewshot is not None:
+        session["fewshot_leakage_check"] = fewshot_record(cfg, fewshot)
+    _write_env(run_dir, session)
 
     split, examples = resolve_examples(cfg)
     pred_path = run_dir / "predictions.jsonl"
@@ -254,9 +276,6 @@ def run(
         f"{len(todo)} to run"
     )
 
-    fewshot = None
-    if cfg.agent.fewshot is not None:
-        fewshot = build_fewshot(cfg)
     agent = Agent(
         llm or build_llm(cfg.llm), cfg.agent, exec_timeout_s=cfg.eval.timeout_s, fewshot=fewshot
     )

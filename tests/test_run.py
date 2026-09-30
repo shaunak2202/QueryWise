@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
-from bird_agent.config import DataConfig, RunConfig
+import pytest
+
+from bird_agent.config import AgentConfig, DataConfig, FewShotConfig, RunConfig
 from bird_agent.data import BirdSplit
 from bird_agent.run import EXIT_RATE_LIMITED, run
 from tests.fakes import FakeLLM
@@ -82,3 +85,28 @@ def test_wrong_and_broken_sql_scored_incorrect(toy_split: BirdSplit, tmp_path: P
     preds = read_jsonl(tmp_path / "toy_run" / "predictions.jsonl")
     assert [p["correct"] for p in preds[:3]] == [False, False, True]
     assert "no such column" in preds[1]["error_trace"]
+
+
+def test_fewshot_run_records_leakage_guard(
+    toy_split: BirdSplit, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import bird_agent.run as run_mod
+
+    monkeypatch.setattr(run_mod, "CACHE_DIR", tmp_path / "cache")
+    train = tmp_path / "train.json"
+    train.write_text(
+        json.dumps([{"db_id": "shop", "question": "List customers", "evidence": "", "SQL": "S"}])
+    )
+    cfg = make_cfg(toy_split).model_copy(
+        update={
+            "agent": AgentConfig(
+                fewshot=FewShotConfig(k=1, embedder="hashing-64", train_file=train)
+            )
+        }
+    )
+    assert run(cfg, llm=FakeLLM("```sql\nSELECT 1\n```"), results_dir=tmp_path / "r") == 0
+    env = json.loads((tmp_path / "r" / "toy_run" / "env.json").read_text())
+    rec = env["sessions"][0]["fewshot_leakage_check"]
+    assert rec["passed"] and rec["db_overlap"] == [] and rec["question_overlap"] == 0
+    assert rec["n_train"] == 1 and rec["n_eval_dbs"] == 1
+    assert rec["train_sha256"] == hashlib.sha256(train.read_bytes()).hexdigest()
