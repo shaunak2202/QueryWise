@@ -1,0 +1,97 @@
+{
+  "schema_linking": {
+    "n": 1534,
+    "table_recall_all_kept": 0.970664928292047,
+    "column_recall_all_kept": 0.8859191655801826,
+    "column_recall_micro": 0.9665071770334929,
+    "kept_columns_mean": 27.31877444589309,
+    "kept_fraction_mean": 0.48868130335867443,
+    "ex_when_all_gold_columns_kept": {
+      "n": 1359,
+      "correct": 784,
+      "ex": 0.5768947755702722,
+      "ci95": [
+        0.5504047093451067,
+        0.6026490066225165
+      ]
+    },
+    "ex_when_some_gold_column_missed": {
+      "n": 175,
+      "correct": 26,
+      "ex": 0.14857142857142858,
+      "ci95": [
+        0.09714285714285714,
+        0.2057142857142857
+      ]
+    }
+  },
+  "n_expected": 1534,
+  "n_done": 1534,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 1534,
+    "correct": 810,
+    "ex": 0.5280312907431551,
+    "ci95": [
+      0.5032594524119948,
+      0.5528031290743155
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 925,
+      "correct": 571,
+      "ex": 0.6172972972972973,
+      "ci95": [
+        0.5870000000000002,
+        0.6486486486486487
+      ]
+    },
+    "moderate": {
+      "n": 464,
+      "correct": 182,
+      "ex": 0.3922413793103448,
+      "ci95": [
+        0.34913793103448276,
+        0.4375
+      ]
+    },
+    "challenging": {
+      "n": 145,
+      "correct": 57,
+      "ex": 0.3931034482758621,
+      "ci95": [
+        0.31724137931034485,
+        0.47586206896551725
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.007822685788787484,
+  "latency_s": {
+    "mean": 0.9652920211076426,
+    "p95": 1.5646219791844485
+  },
+  "tokens_per_question": {
+    "prompt_mean": 468.7086049543677,
+    "completion_mean": 288.89830508474574,
+    "reasoning_mean": 222.96740547588004,
+    "total_mean": 757.6069100391135,
+    "total_p95": 1155.35
+  },
+  "llm_calls_per_question_mean": 1.0,
+  "cost_usd": {
+    "per_question_mean": 0.0002436452737940026,
+    "total": 0.37375185,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "schemalink_nodocs_full",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}
