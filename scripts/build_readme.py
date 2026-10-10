@@ -37,6 +37,7 @@ TABLES: list[tuple[str, list[tuple[str, str]]]] = [
             ("stack", "schemalink_full"),
             ("stack", "selfcorrect_full"),
             ("stack", "fewshot_full"),
+            ("ablation", "fewshot_fullschema"),
         ],
     ),
     (

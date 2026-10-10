@@ -1,0 +1,151 @@
+{
+  "schema_linking": null,
+  "self_correction": {
+    "n": 1534,
+    "first_attempt": {
+      "n": 1534,
+      "correct": 935,
+      "ex": 0.6095176010430248,
+      "ci95": [
+        0.5853976531942634,
+        0.6336375488917861
+      ]
+    },
+    "final_attempt": {
+      "n": 1534,
+      "correct": 978,
+      "ex": 0.6375488917861799,
+      "ci95": [
+        0.6140808344198174,
+        0.6610332464146021
+      ]
+    },
+    "first_attempt_triggers": {
+      "all_null": 16,
+      "empty": 66,
+      "error": 19,
+      "timeout": 2
+    },
+    "n_retried": 103,
+    "attempts_mean": 1.0867014341590613,
+    "fixed": 43,
+    "broken": 0,
+    "net": 43,
+    "fixed_ids": [
+      114,
+      411,
+      438,
+      440,
+      471,
+      511,
+      525,
+      563,
+      577,
+      633,
+      650,
+      653,
+      680,
+      683,
+      689,
+      758,
+      769,
+      803,
+      860,
+      871,
+      872,
+      962,
+      964,
+      1013,
+      1015,
+      1022,
+      1108,
+      1143,
+      1173,
+      1196,
+      1226,
+      1246,
+      1262,
+      1270,
+      1294,
+      1296,
+      1315,
+      1316,
+      1317,
+      1350,
+      1371,
+      1431,
+      1532
+    ],
+    "broken_ids": [],
+    "final_still_triggered": 23
+  },
+  "n_expected": 1534,
+  "n_done": 1534,
+  "complete": true,
+  "n_llm_errors": 0,
+  "overall": {
+    "n": 1534,
+    "correct": 978,
+    "ex": 0.6375488917861799,
+    "ci95": [
+      0.6140808344198174,
+      0.6610332464146021
+    ]
+  },
+  "by_difficulty": {
+    "simple": {
+      "n": 925,
+      "correct": 647,
+      "ex": 0.6994594594594594,
+      "ci95": [
+        0.6691891891891892,
+        0.7286486486486486
+      ]
+    },
+    "moderate": {
+      "n": 464,
+      "correct": 254,
+      "ex": 0.5474137931034483,
+      "ci95": [
+        0.5021551724137931,
+        0.5926724137931034
+      ]
+    },
+    "challenging": {
+      "n": 145,
+      "correct": 77,
+      "ex": 0.5310344827586206,
+      "ci95": [
+        0.4482758620689655,
+        0.6137931034482759
+      ]
+    }
+  },
+  "final_sql_exec_error_rate": 0.001303780964797914,
+  "latency_s": {
+    "mean": 1.2416854066760088,
+    "p95": 2.480894008099948
+  },
+  "tokens_per_question": {
+    "prompt_mean": 4038.197522816167,
+    "completion_mean": 338.97522816166884,
+    "reasoning_mean": 268.24185136897,
+    "total_mean": 4377.172750977836,
+    "total_p95": 7785.7
+  },
+  "llm_calls_per_question_mean": 1.0867014341590613,
+  "cost_usd": {
+    "per_question_mean": 0.0008091147653194263,
+    "total": 1.24118205,
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "method": "percentile"
+  },
+  "run_name": "fewshot_fullschema",
+  "model": "openai/gpt-oss-120b",
+  "env_consistent": true
+}
