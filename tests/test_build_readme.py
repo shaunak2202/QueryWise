@@ -121,3 +121,41 @@ def test_leakage_line_prefers_run_time_record(
     assert "`a` passed (`results/a/env.json`)" in line
     assert "`b` passed (`results/b/leakage_check.json`, checked post hoc)" in line
     assert "`c` unknown (not recorded)" in line
+
+
+def test_error_analysis_section_from_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(build_readme, "RESULTS", tmp_path)
+    assert build_readme.error_analysis_section("r") == ["**Error analysis** (`r`): TBD"]
+    d = tmp_path / "error_analysis" / "r"
+    d.mkdir(parents=True)
+    report = {
+        "n_failures": 4,
+        "n_llm_labelled": 4,
+        "labeller_models": ["m"],
+        "reviewers": ["claude (model, not human)"],
+        "n_reviewed": 2,
+        "review_llm_agreement": 0.5,
+        "llm_category_counts": {"wrong_join": 3, "other": 1},
+        "review_adjusted_category_shares": {"wrong_join": 0.25, "other": 0.75},
+    }
+    (d / "report.json").write_text(json.dumps(report))
+    text = "\n".join(build_readme.error_analysis_section("r"))
+    assert "spot-checked by claude (model, not human), agreeing with the LLM label on 50.0%" in text
+    assert "| wrong_join | 3 | 75.0 | 25.0 |" in text and "| other | 1 | 25.0 | 75.0 |" in text
+
+
+def test_official_rescore_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build_readme, "RESULTS", tmp_path)
+    assert build_readme.official_rescore_line() == ""
+    d = tmp_path / "_official_rescore"
+    d.mkdir()
+    (d / "a.json").write_text(
+        json.dumps({"run": "a", "disagreements": [], "disagreements_under_parallel_load": [7]})
+    )
+    (d / "b.json").write_text(json.dumps({"run": "b", "disagreements": [1, 2]}))
+    line = build_readme.official_rescore_line()
+    assert "in 1 of 2 full-dev runs" in line
+    assert "1 question timed out only under parallel load" in line
+    assert "disagreements remain in `b` (2)" in line

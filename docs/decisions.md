@@ -225,3 +225,29 @@ found in the pinned train file), written to their `leakage_check.json` with `pos
 Their `env.json` files were not edited. README row labels ("+ self-correction", ...) implied a
 chain that ablation rows interrupted; each row now states what its run contains, generated from
 its recorded `config.yaml`.
+
+**D36. The error analysis describes the final system and is spot-checked by a named model.** It
+was moved from `selfcorrect_full` to `fewshot_fullschema`, the best configuration, so the failure
+breakdown describes the system the README headlines (the `selfcorrect_full` labels stay
+committed). The spot-check sheet's reviewer columns are now `review_label` / `review_note` /
+`reviewer`, and `report` refuses a label without a reviewer. This supersedes D31's "human
+spot-checks": the 63-row sample was reviewed by Claude (`claude-opus-5-5`), recorded as a model
+review, and the README says so. Three uncertain rows were settled by querying the data (q1011,
+q1277, q1432). Because the sample is stratified by LLM label, `report` re-weights the reviewed
+labels to all failures and gives a bootstrap CI that resamples within strata. Replacing the
+reviewer columns with a human's labels and re-running `report` updates every generated number.
+
+**D37. The headline configuration was chosen on dev.** `fewshot_fullschema` was added after
+`fewshot_full` showed linking hurting. BIRD's test set is hidden, and dev is the only labelled
+evaluation set here, so its EX is an optimistic estimate. The pre-planned stack (`fewshot_full`)
+stays in the table, and the README states the selection.
+
+**D38. Every full-dev run is re-scored with the official evaluator.** `scripts/official_rescore.py`
+calls the vendored `evaluation.py` unchanged on each run's final SQL, on a temporary copy of the
+databases (the official code opens them read-write), using the `fork` start method (macOS's
+default `spawn` made the official pool impractically slow). All 8 full-dev runs reproduce their
+per-question scores exactly. One `baseline_full` question (q1526) first disagreed: its predicted +
+gold SQL take about 23 s together, and under 8-way parallel load they exceeded the official 30 s
+budget. Re-run alone, it scores correct, matching the run. The script therefore re-runs any
+disagreement alone and keeps both lists. This checks that `bird_agent.scorer` matches the
+official logic. It does not cover run-to-run model variance.

@@ -1,0 +1,12 @@
+{
+  "price_input_per_mtok": 0.15,
+  "price_output_per_mtok": 0.6,
+  "measured": {
+    "n_calls": 556,
+    "prompt_tokens": 371748,
+    "completion_tokens": 216698,
+    "reasoning_tokens": 180507,
+    "cost_usd": 0.185781
+  },
+  "estimated": null
+}

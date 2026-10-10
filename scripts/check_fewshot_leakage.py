@@ -25,6 +25,11 @@ from bird_agent.run import git_state
 RESULTS = PROJECT_ROOT / "results"
 
 
+def recorded_at_run_time(run: str) -> bool:
+    env = json.loads((RESULTS / run / "env.json").read_text())
+    return any("fewshot_leakage_check" in s for s in env.get("sessions", []))
+
+
 def check(run: str) -> dict:
     cfg = RunConfig.from_yaml(RESULTS / run / "config.yaml")
     fs = cfg.agent.fewshot
@@ -55,7 +60,11 @@ def check(run: str) -> dict:
     report = {
         "run": run,
         "post_hoc": True,
-        "note": "guard result was not recorded at run time; re-checked afterwards",
+        "note": (
+            "guard result also recorded at run time in env.json; this adds the per-example check"
+            if recorded_at_run_time(run)
+            else "guard result was not recorded at run time; re-checked afterwards"
+        ),
         "guard_rerun": guard,
         "retrieved_examples": retrieved,
         "passed": guard["passed"] and used > 0 and not (bad_db or bad_q or not_in_train),

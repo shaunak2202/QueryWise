@@ -1,8 +1,9 @@
-"""Error analysis of a run's failures: LLM pre-labels, human spot-check, report.
+"""Error analysis of a run's failures: LLM pre-labels, reviewed spot-check, report.
 
     python scripts/error_analysis.py label     --run selfcorrect_full   # resumable
     python scripts/error_analysis.py spotcheck --run selfcorrect_full --n 60
-    #   -> fill the `human_label` column of docs/error_analysis/<run>_spotcheck.csv
+    #   -> fill `review_label` and `reviewer` (who checked: a person, or a named model) in
+    #      docs/error_analysis/<run>_spotcheck.csv
     python scripts/error_analysis.py report    --run selfcorrect_full
     python scripts/error_analysis.py calibrate-cost --run selfcorrect_full   # see below
 
@@ -35,6 +36,8 @@ from bird_agent.error_analysis import (
     label_case,
     labeller_messages,
     prompt_chars,
+    review_adjusted_ci95,
+    review_adjusted_shares,
     to_json,
 )
 from bird_agent.llm import RateLimitExhausted, build_llm
@@ -48,8 +51,9 @@ CSV_FIELDS = [
     "difficulty",
     "llm_category",
     "llm_explanation",
-    "human_label",
-    "human_note",
+    "review_label",
+    "review_note",
+    "reviewer",
     "question",
     "evidence",
     "gold_sql",
@@ -189,8 +193,8 @@ def cmd_spotcheck(args: argparse.Namespace) -> int:
     path = DOCS / f"{args.run}_spotcheck.csv"
     if path.exists():
         with path.open() as f:
-            if any(r.get("human_label") for r in csv.DictReader(f)):
-                print(f"{path} already has human labels; refusing to overwrite.", file=sys.stderr)
+            if any(r.get("review_label") for r in csv.DictReader(f)):
+                print(f"{path} already has review labels; refusing to overwrite.", file=sys.stderr)
                 return 1
     rows = _load_labelled(args.run)
     rng = random.Random(args.seed)
@@ -215,8 +219,9 @@ def cmd_spotcheck(args: argparse.Namespace) -> int:
                     "difficulty": r["difficulty"],
                     "llm_category": r["category"],
                     "llm_explanation": r["explanation"],
-                    "human_label": "",
-                    "human_note": "",
+                    "review_label": "",
+                    "review_note": "",
+                    "reviewer": "",
                     "question": r["question"],
                     "evidence": r["evidence"],
                     "gold_sql": r["gold_sql"],
@@ -226,7 +231,7 @@ def cmd_spotcheck(args: argparse.Namespace) -> int:
                     "missed_columns": "; ".join(r["missed_columns"]),
                 }
             )
-    print(f"Wrote {len(chosen)} rows to {path}. Valid human_label values: {', '.join(CATEGORIES)}")
+    print(f"Wrote {len(chosen)} rows to {path}. Valid review_label values: {', '.join(CATEGORIES)}")
     return 0
 
 
@@ -236,35 +241,55 @@ def cmd_report(args: argparse.Namespace) -> int:
     n_fail = sum(not p["correct"] for p in {p["question_id"]: p for p in preds}.values())
     counts = Counter(r["category"] for r in rows)
 
-    human: dict[int, dict] = {}
+    reviews: dict[int, dict] = {}
     path = DOCS / f"{args.run}_spotcheck.csv"
     if path.exists():
         with path.open() as f:
             for r in csv.DictReader(f):
-                label = (r.get("human_label") or "").strip()
-                if label:
-                    if label not in CATEGORIES:
-                        print(
-                            f"q{r['question_id']}: unknown human_label {label!r}", file=sys.stderr
-                        )
-                        return 1
-                    human[int(r["question_id"])] = {"label": label, "note": r.get("human_note", "")}
+                label = (r.get("review_label") or "").strip()
+                if not label:
+                    continue
+                if label not in CATEGORIES:
+                    print(f"q{r['question_id']}: unknown review_label {label!r}", file=sys.stderr)
+                    return 1
+                reviewer = (r.get("reviewer") or "").strip()
+                if not reviewer:
+                    print(f"q{r['question_id']}: review_label without reviewer", file=sys.stderr)
+                    return 1
+                reviews[int(r["question_id"])] = {
+                    "label": label,
+                    "note": r.get("review_note", ""),
+                    "reviewer": reviewer,
+                }
     llm_by_id = {r["question_id"]: r for r in rows}
-    agree = [q for q, h in human.items() if llm_by_id[q]["category"] == h["label"]]
+    agree = [q for q, h in reviews.items() if llm_by_id[q]["category"] == h["label"]]
+    llm_counts = {c: counts.get(c, 0) for c in CATEGORIES}
     report = {
         "run": args.run,
         "n_failures": n_fail,
         "n_llm_labelled": len(rows),
         "labeller_models": sorted({r.get("labeller_model", "?") for r in rows}),
-        "llm_category_counts": {c: counts.get(c, 0) for c in CATEGORIES},
-        "n_human_checked": len(human),
-        "share_human_checked": len(human) / len(rows) if rows else 0.0,
-        "human_llm_agreement": len(agree) / len(human) if human else None,
-        "human_category_counts_on_checked": dict(Counter(h["label"] for h in human.values())),
+        "llm_category_counts": llm_counts,
+        "reviewers": sorted({h["reviewer"] for h in reviews.values()}),
+        "n_reviewed": len(reviews),
+        "share_reviewed": len(reviews) / len(rows) if rows else 0.0,
+        "review_llm_agreement": len(agree) / len(reviews) if reviews else None,
+        "review_category_counts_on_sample": dict(Counter(h["label"] for h in reviews.values())),
+        # Sample is stratified by LLM label, so shares are re-weighted to the full failure set.
+        "review_adjusted_category_shares": review_adjusted_shares(
+            llm_counts, [(llm_by_id[q]["category"], h["label"]) for q, h in reviews.items()]
+        )
+        if reviews
+        else None,
+        "review_adjusted_ci95_stratified_bootstrap": review_adjusted_ci95(
+            llm_counts, [(llm_by_id[q]["category"], h["label"]) for q, h in reviews.items()]
+        )
+        if reviews
+        else None,
         "labelling_cost": write_cost(args.run),
         "disagreements": [
-            {"question_id": q, "llm": llm_by_id[q]["category"], "human": h["label"]}
-            for q, h in sorted(human.items())
+            {"question_id": q, "llm": llm_by_id[q]["category"], "review": h["label"]}
+            for q, h in sorted(reviews.items())
             if llm_by_id[q]["category"] != h["label"]
         ],
     }

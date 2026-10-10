@@ -71,3 +71,32 @@ def test_label_records_usage_and_cost_keeps_estimates_apart(
     assert est["prompt_tokens"] == round(0.25 * prompt_chars(case))
     assert est["completion_tokens"] == 40
     assert s["measured"]["cost_usd"] == (100 * 0.15 + 20 * 0.60) / 1e6  # unchanged by estimate
+
+
+def test_review_shares_are_reweighted_to_all_failures() -> None:
+    from bird_agent.error_analysis import review_adjusted_shares
+
+    counts = dict.fromkeys(CATEGORIES, 0) | {"wrong_join": 90, "other": 10}
+    # 3 of 4 reviewed wrong_join rows confirmed; both reviewed "other" rows were really joins.
+    reviewed = [("wrong_join", "wrong_join")] * 3 + [("wrong_join", "wrong_aggregation")]
+    reviewed += [("other", "wrong_join")] * 2
+    s = review_adjusted_shares(counts, reviewed)
+    assert abs(s["wrong_join"] - (0.9 * 0.75 + 0.1)) < 1e-12
+    assert abs(s["wrong_aggregation"] - 0.9 * 0.25) < 1e-12
+    assert s["other"] == 0.0 and abs(sum(s.values()) - 1) < 1e-12
+    # A category with failures but no reviewed row leaves the estimate undefined.
+    assert review_adjusted_shares(counts, reviewed[:4])["wrong_join"] is None
+
+
+def test_review_ci_brackets_estimate_and_collapses_without_variation() -> None:
+    from bird_agent.error_analysis import review_adjusted_ci95, review_adjusted_shares
+
+    counts = dict.fromkeys(CATEGORIES, 0) | {"wrong_join": 90, "other": 10}
+    reviewed = [("wrong_join", "wrong_join")] * 3 + [("wrong_join", "wrong_aggregation")]
+    reviewed += [("other", "wrong_join")] * 2
+    ci = review_adjusted_ci95(counts, reviewed, resamples=2000)
+    est = review_adjusted_shares(counts, reviewed)
+    assert ci["wrong_join"][0] <= est["wrong_join"] <= ci["wrong_join"][1]
+    assert ci["wrong_join"][0] < ci["wrong_join"][1]
+    # "other" rows are all relabelled wrong_join, so the "other" share is 0 in every resample.
+    assert ci["other"] == [0.0, 0.0]

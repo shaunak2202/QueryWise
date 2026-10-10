@@ -53,6 +53,7 @@ TABLES: list[tuple[str, list[tuple[str, str]]]] = [
         ],
     ),
 ]
+ERROR_ANALYSIS_RUN = "fewshot_fullschema"  # the final system's failures are the ones analysed
 COMPONENTS_LEGEND = (
     "Row contents are generated from each run's `config.yaml`. *Raw DDL* = the database's CREATE "
     "TABLE statements; *annotated schema* = CREATE TABLE statements rebuilt from column metadata "
@@ -172,6 +173,68 @@ def leakage_line(runs: list[str]) -> str:
     )
 
 
+def error_analysis_section(run: str = ERROR_ANALYSIS_RUN) -> list[str]:
+    """Failure categories from scripts/error_analysis.py report (LLM labels + reviewed sample)."""
+    path = RESULTS / "error_analysis" / run / "report.json"
+    if not path.exists():
+        return [f"**Error analysis** (`{run}`): TBD"]
+    r = json.loads(path.read_text())
+    adjusted = r.get("review_adjusted_category_shares") or {}
+    ci = r.get("review_adjusted_ci95_stratified_bootstrap") or {}
+    n = r["n_llm_labelled"]
+    reviewers = ", ".join(r["reviewers"]) or "nobody yet"
+    agreement = r.get("review_llm_agreement")
+    lines = [
+        f"**Error analysis** (`{run}`: {r['n_failures']} failures, {n} labelled by "
+        f"{', '.join(r['labeller_models'])}; {r['n_reviewed']} spot-checked by {reviewers}"
+        + (f", agreeing with the LLM label on {pct(agreement)}%" if agreement is not None else "")
+        + "; `results/error_analysis/`)",
+        "",
+        "| category | LLM label: failures | LLM label: % | spot-check adjusted % [95% CI] |",
+        "|---|---|---|---|",
+    ]
+    for cat, count in sorted(r["llm_category_counts"].items(), key=lambda kv: -kv[1]):
+        adj = adjusted.get(cat)
+        cell = TBD if adj is None else pct(adj)
+        if adj is not None and ci.get(cat):
+            cell += f" [{pct(ci[cat][0])}, {pct(ci[cat][1])}]"
+        lines.append(f"| {cat} | {count} | {pct(count / n)} | {cell} |")
+    lines += [
+        "",
+        "*Adjusted %* re-weights the spot-check to all failures: the sample is stratified by LLM "
+        "label, so each LLM category's reviewed rows stand for that category's share of failures. "
+        "CI: bootstrap resampling reviewed rows within each LLM-label stratum; a category the "
+        "reviewer never assigned gets a degenerate 0.0 interval, which does not mean it is absent. "
+        "*gold_ambiguous_or_wrong* also covers predictions whose only difference is returned "
+        "columns or format the question does not pin down, which EX still scores as wrong.",
+    ]
+    return lines
+
+
+def official_rescore_line() -> str:
+    """Agreement with the vendored official evaluator (scripts/official_rescore.py)."""
+    paths = sorted((RESULTS / "_official_rescore").glob("*.json"))
+    if not paths:
+        return ""
+    recs = [json.loads(p.read_text()) for p in paths]
+    agree = [r for r in recs if not r["disagreements"]]
+    retried = sum(len(r.get("disagreements_under_parallel_load", [])) for r in recs)
+    line = (
+        f"Independent check (`scripts/official_rescore.py`, `results/_official_rescore/`): the "
+        f"vendored official BIRD evaluator reproduces every question's score in {len(agree)} of "
+        f"{len(recs)} full-dev runs"
+    )
+    if retried:
+        line += (
+            f" ({retried} question{'s' if retried != 1 else ''} timed out only under parallel "
+            "load and matched when re-run alone)"
+        )
+    bad = [f"`{r['run']}` ({len(r['disagreements'])})" for r in recs if r["disagreements"]]
+    if bad:
+        line += f"; disagreements remain in {', '.join(bad)}"
+    return line + "."
+
+
 def gold_check_line() -> str:
     path = RESULTS / "_gold_check" / "gold_check.json"
     if not path.exists():
@@ -266,27 +329,51 @@ def linking_section() -> list[str]:
     return lines
 
 
+COMPARISON_HEADER = [
+    "| comparison | n | EX diff (pts) [95% CI] | fixed | broken | McNemar p |",
+    "|---|---|---|---|---|---|",
+]
+
+
+def comparison_row(c: dict[str, Any]) -> str:
+    lo, hi = c["diff_ci95_paired_bootstrap"]
+    p = c["mcnemar_exact_p"]
+    return (
+        f"| `{c['other']}` vs `{c['base']}` | {c['n_common']} | {100 * c['diff']:+.1f} "
+        f"[{100 * lo:+.1f}, {100 * hi:+.1f}] | {c['fixed']} | {c['broken']} "
+        f"| {'<0.001' if p < 0.001 else f'{p:.3f}'} |"
+    )
+
+
 def comparisons_section() -> list[str]:
-    """Paired comparisons (scripts/compare_runs.py) against each table's baseline."""
+    """Paired comparisons (scripts/compare_runs.py): against each table's baseline, then every
+    other full-dev comparison (steps of the stack and ablations), so prose never cites a number
+    that isn't in a generated table."""
+    paths = sorted((RESULTS / "comparisons").glob("*__vs__*.json"))
+    if not paths:
+        return ["**Paired comparisons**: TBD"]
+    comps = [json.loads(p.read_text()) for p in paths]
+    vs_base = [
+        c for base in ("baseline_full", "baseline_dev100") for c in comps if c["base"] == base
+    ]
+    others = [c for c in comps if not c["base"].startswith("baseline") and c["n_common"] == 1534]
     lines = [
         "**Paired comparisons vs. the zero-shot baseline** (same questions; paired bootstrap 95% "
         "CI of the EX difference; exact McNemar test; `results/comparisons/`)",
         "",
-        "| comparison | n | EX diff (pts) [95% CI] | fixed | broken | McNemar p |",
-        "|---|---|---|---|---|---|",
+        *COMPARISON_HEADER,
+        *(comparison_row(c) for c in vs_base),
     ]
-    found = False
-    for base in ("baseline_full", "baseline_dev100"):
-        for path in sorted((RESULTS / "comparisons").glob(f"{base}__vs__*.json")):
-            c = json.loads(path.read_text())
-            lo, hi = c["diff_ci95_paired_bootstrap"]
-            lines.append(
-                f"| `{c['other']}` vs `{c['base']}` | {c['n_common']} | {100 * c['diff']:+.1f} "
-                f"[{100 * lo:+.1f}, {100 * hi:+.1f}] | {c['fixed']} | {c['broken']} "
-                f"| {c['mcnemar_exact_p']:.3f} |"
-            )
-            found = True
-    return lines if found else ["**Paired comparisons**: TBD"]
+    if others:
+        lines += [
+            "",
+            "**Other paired comparisons on full dev** (each step of the stack, and ablations; "
+            "same method)",
+            "",
+            *COMPARISON_HEADER,
+            *(comparison_row(c) for c in others),
+        ]
+    return lines
 
 
 def linking_split_section() -> list[str]:
@@ -368,7 +455,10 @@ def render() -> str:
     if split := linking_split_section():
         parts += ["", *split]
     parts += ["", *correction_section()]
+    parts += ["", *error_analysis_section()]
     if line := gold_check_line():
+        parts += ["", line]
+    if line := official_rescore_line():
         parts += ["", line]
     return "\n".join(parts)
 

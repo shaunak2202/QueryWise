@@ -1,0 +1,15 @@
+{
+  "run": "fewshot_fullschema",
+  "labeller_model": "openai/gpt-oss-120b",
+  "categories": {
+    "wrong_join": "joins the wrong tables, on the wrong keys, or with the wrong join type",
+    "wrong_filter_or_value": "WHERE/HAVING conditions wrong: wrong literal, casing, date/number format, wrong column filtered, or missing/extra condition",
+    "wrong_aggregation": "wrong aggregate/grouping/ordering/limit, wrong arithmetic (e.g. integer division, missing CAST), DISTINCT problems, or ratio/percentage computed differently",
+    "schema_linking_miss": "uses the wrong column or table because the right one was missing from the prompt or misidentified",
+    "evidence_misread": "ignores or misapplies the provided external-knowledge (evidence) hint",
+    "gold_ambiguous_or_wrong": "the prediction is a reasonable reading of the question, but the gold SQL makes a different defensible choice (or is arguably wrong); includes differences only in returned columns or column order that the question does not pin down",
+    "other": "anything else (e.g. execution error or timeout with no clear cause above)"
+  },
+  "git_commit": "367a4c72b4abb5eb5ae576ac53da8c6dad1e0dc5",
+  "git_dirty": false
+}

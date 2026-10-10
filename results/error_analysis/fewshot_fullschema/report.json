@@ -1,0 +1,258 @@
+{
+  "run": "fewshot_fullschema",
+  "n_failures": 556,
+  "n_llm_labelled": 556,
+  "labeller_models": [
+    "openai/gpt-oss-120b"
+  ],
+  "llm_category_counts": {
+    "wrong_join": 63,
+    "wrong_filter_or_value": 102,
+    "wrong_aggregation": 119,
+    "schema_linking_miss": 36,
+    "evidence_misread": 2,
+    "gold_ambiguous_or_wrong": 215,
+    "other": 19
+  },
+  "reviewers": [
+    "claude-opus-5-5 (model review, not human)"
+  ],
+  "n_reviewed": 63,
+  "share_reviewed": 0.11330935251798561,
+  "review_llm_agreement": 0.4444444444444444,
+  "review_category_counts_on_sample": {
+    "evidence_misread": 6,
+    "wrong_filter_or_value": 7,
+    "gold_ambiguous_or_wrong": 45,
+    "schema_linking_miss": 2,
+    "wrong_aggregation": 3
+  },
+  "review_adjusted_category_shares": {
+    "wrong_join": 0.0,
+    "wrong_filter_or_value": 0.11679929391846815,
+    "wrong_aggregation": 0.049391256225788605,
+    "schema_linking_miss": 0.03237410071942446,
+    "evidence_misread": 0.09936107058409216,
+    "gold_ambiguous_or_wrong": 0.7020742785522271,
+    "other": 0.0
+  },
+  "review_adjusted_ci95_stratified_bootstrap": {
+    "wrong_join": [
+      0.0,
+      0.0
+    ],
+    "wrong_filter_or_value": [
+      0.0498188861498214,
+      0.2001083839526129
+    ],
+    "wrong_aggregation": [
+      0.0,
+      0.0987825124515772
+    ],
+    "schema_linking_miss": [
+      0.0,
+      0.06474820143884892
+    ],
+    "evidence_misread": [
+      0.033355134074558535,
+      0.16564370880917645
+    ],
+    "gold_ambiguous_or_wrong": [
+      0.6027985152164073,
+      0.8010011571162658
+    ],
+    "other": [
+      0.0,
+      0.0
+    ]
+  },
+  "labelling_cost": {
+    "price_input_per_mtok": 0.15,
+    "price_output_per_mtok": 0.6,
+    "measured": {
+      "n_calls": 556,
+      "prompt_tokens": 371748,
+      "completion_tokens": 216698,
+      "reasoning_tokens": 180507,
+      "cost_usd": 0.185781
+    },
+    "estimated": null
+  },
+  "disagreements": [
+    {
+      "question_id": 17,
+      "llm": "wrong_filter_or_value",
+      "review": "evidence_misread"
+    },
+    {
+      "question_id": 56,
+      "llm": "wrong_filter_or_value",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 223,
+      "llm": "other",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 227,
+      "llm": "other",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 277,
+      "llm": "wrong_join",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 371,
+      "llm": "wrong_join",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 398,
+      "llm": "wrong_aggregation",
+      "review": "evidence_misread"
+    },
+    {
+      "question_id": 407,
+      "llm": "schema_linking_miss",
+      "review": "evidence_misread"
+    },
+    {
+      "question_id": 426,
+      "llm": "other",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 465,
+      "llm": "wrong_join",
+      "review": "schema_linking_miss"
+    },
+    {
+      "question_id": 473,
+      "llm": "evidence_misread",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 476,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 610,
+      "llm": "wrong_filter_or_value",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 635,
+      "llm": "evidence_misread",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 672,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 682,
+      "llm": "wrong_join",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 855,
+      "llm": "schema_linking_miss",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 937,
+      "llm": "wrong_filter_or_value",
+      "review": "evidence_misread"
+    },
+    {
+      "question_id": 963,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 976,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1011,
+      "llm": "schema_linking_miss",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1016,
+      "llm": "wrong_aggregation",
+      "review": "wrong_filter_or_value"
+    },
+    {
+      "question_id": 1027,
+      "llm": "wrong_join",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1080,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1094,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1205,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1217,
+      "llm": "wrong_join",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1222,
+      "llm": "wrong_aggregation",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1264,
+      "llm": "wrong_filter_or_value",
+      "review": "evidence_misread"
+    },
+    {
+      "question_id": 1273,
+      "llm": "wrong_join",
+      "review": "schema_linking_miss"
+    },
+    {
+      "question_id": 1275,
+      "llm": "gold_ambiguous_or_wrong",
+      "review": "wrong_filter_or_value"
+    },
+    {
+      "question_id": 1277,
+      "llm": "wrong_filter_or_value",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1432,
+      "llm": "gold_ambiguous_or_wrong",
+      "review": "wrong_filter_or_value"
+    },
+    {
+      "question_id": 1433,
+      "llm": "schema_linking_miss",
+      "review": "gold_ambiguous_or_wrong"
+    },
+    {
+      "question_id": 1522,
+      "llm": "wrong_filter_or_value",
+      "review": "evidence_misread"
+    }
+  ]
+}

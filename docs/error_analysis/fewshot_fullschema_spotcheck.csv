@@ -1,0 +1,527 @@
+question_id,difficulty,llm_category,llm_explanation,review_label,review_note,reviewer,question,evidence,gold_sql,pred_sql,gold_rows_preview,pred_rows_preview,missed_columns
+17,simple,wrong_filter_or_value,"The predicted query omitted the condition `CharterNum is not null`, causing all returned charter numbers to be NULL, unlike the gold result which filters out null charter numbers.",evidence_misread,ignored evidence: valid charter number = NOT NULL,"claude-opus-5-5 (model review, not human)","Rank schools by their average score in Writing where the score is greater than 499, showing their charter numbers.",Valid charter number means the number is not null,"SELECT CharterNum, AvgScrWrite, RANK() OVER (ORDER BY AvgScrWrite DESC) AS WritingScoreRank FROM schools AS T1  INNER JOIN satscores AS T2 ON T1.CDSCode = T2.cds WHERE T2.AvgScrWrite > 499 AND CharterNum is not null","SELECT
+    RANK() OVER (ORDER BY s.AvgScrWrite DESC) AS rank,
+    sch.CharterNum AS charter_number
+FROM satscores AS s
+JOIN schools AS sch ON s.cds = sch.CDSCode
+WHERE s.AvgScrWrite > 499
+ORDER BY rank","columns=['CharterNum', 'AvgScrWrite', 'WritingScoreRank'] rows=[('0210', 630, 1), ('0890', 593, 2), ('0290', 582, 3), ('0930', 579, 4), ('1169', 576, 5)] ...","columns=['rank', 'charter_number'] rows=[(1, None), (2, None), (3, None), (4, None), (5, None)] ...",
+26,moderate,wrong_filter_or_value,"The predicted query uses a broader high‑school filter (multiple OR conditions) and thus returns schools (e.g., North Monterey County High) that the gold query excludes, leading to a different result set.",wrong_filter_or_value,ad-hoc high-school filter instead of School Type,"claude-opus-5-5 (model review, not human)",State the names and full communication address of high schools in Monterey which has more than 800 free or reduced price meals for ages 15-17?,"Full communication address should include Street, City, State and zip code if any.","SELECT T1.`School Name`, T2.Street, T2.City, T2.State, T2.Zip FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T2.County = 'Monterey' AND T1.`Free Meal Count (Ages 5-17)` > 800 AND T1.`School Type` = 'High Schools (Public)'","SELECT 
+    s.School AS Name,
+    s.Street || ', ' || s.City || ', ' || s.State || ' ' || s.Zip AS Address
+FROM schools AS s
+JOIN frpm AS f ON s.CDSCode = f.CDSCode
+WHERE s.County = 'Monterey'
+  AND (s.SOCType LIKE '%High Schools%' OR s.EILName = 'High School' OR s.GSserved LIKE '%9-12%')
+  AND f.""FRPM Count (Ages 5-17)"" > 800","columns=['School Name', 'Street', 'City', 'State', 'Zip'] rows=[('Alisal High', '777 Williams Road', 'Salinas', 'CA', '93905-1907'), ('Everett Alvarez High', '1900 Independence Boulevard', 'Salinas', 'CA', '93906-5300'), ('North Salinas High', '55 Kip Drive', 'Salinas', 'CA', '93906-2908'), ('Salinas High', '726 South Main Street', 'Salinas', 'CA', '93901-3243'), ('Soledad High', '425 Gabilan Drive', 'Soledad', 'CA', '93960-3207')]","columns=['Name', 'Address'] rows=[('Alisal High', '777 Williams Road, Salinas, CA 93905-1907'), ('Everett Alvarez High', '1900 Independence Boulevard, Salinas, CA 93906-5300'), ('North Salinas High', '55 Kip Drive, Salinas, CA 93906-2908'), ('Salinas High', '726 South Main Street, Salinas, CA 93901-3243'), ('North Monterey County High', '13990 Castroville Boulevard, Castroville, CA 95012-9749')] ...",
+56,simple,wrong_filter_or_value,"The prediction filters on MailCity instead of the City column used in the gold query (and also counts all rows with COUNT(*) instead of COUNT(CDSCode)), leading to a higher count.",gold_ambiguous_or_wrong,question mentions mailing address; MailCity is a defensible reading of 'San Joaquin city',"claude-opus-5-5 (model review, not human)","Of all the schools with a mailing state address in California, how many are active in San Joaquin city?",,SELECT COUNT(CDSCode) FROM schools WHERE City = 'San Joaquin' AND MailState = 'CA' AND StatusType = 'Active',"SELECT COUNT(*) AS active_school_count
+FROM schools
+WHERE MailState = 'CA'
+  AND MailCity = 'San Joaquin'
+  AND StatusType = 'Active'","columns=['COUNT(CDSCode)'] rows=[(2,)]","columns=['active_school_count'] rows=[(6,)]",
+57,simple,gold_ambiguous_or_wrong,"The model’s query correctly selects the 333rd highest AvgScrWrite, but the gold query appears to pick a different school (different phone), suggesting the gold answer is ambiguous or incorrect.",gold_ambiguous_or_wrong,same reading; result differs by join-before vs after LIMIT,"claude-opus-5-5 (model review, not human)",What is the phone number and extension number for the school that had the 333rd highest average writing score?,,"SELECT T2.Phone, T2.Ext FROM satscores AS T1 INNER JOIN schools AS T2 ON T1.cds = T2.CDSCode ORDER BY T1.AvgScrWrite DESC LIMIT 332, 1","SELECT sch.Phone, sch.Ext
+FROM (
+    SELECT cds
+    FROM satscores
+    ORDER BY AvgScrWrite DESC
+    LIMIT 332, 1
+) AS t
+JOIN schools AS sch ON sch.CDSCode = t.cds","columns=['Phone', 'Ext'] rows=[('(916) 395-5050', None)]","columns=['Phone', 'Ext'] rows=[('(559) 733-6300', None)]",
+86,simple,wrong_filter_or_value,"The predicted query filters on CharterNum = '40' (and mismatched join conditions) instead of the correct '0040', so it fails to match the row returned by the gold query.",wrong_filter_or_value,CharterNum '40' instead of stored '0040',"claude-opus-5-5 (model review, not human)","What is the administrator's last name that oversees the school with Charter number 40? Indicate the district, the county where the school is situated, and the name of the school.",,"SELECT AdmLName1, District, County, School FROM schools WHERE CharterNum = '0040'","SELECT
+    s.AdmLName1 AS AdministratorLastName,
+    s.District,
+    s.County,
+    s.School
+FROM schools AS s
+LEFT JOIN frpm AS f ON s.CDSCode = f.CDSCode
+WHERE s.CharterNum = '40'
+   OR f.""Charter School Number"" = '40'
+   OR f.""Charter School Number"" = 40","columns=['AdmLName1', 'District', 'County', 'School'] rows=[('Aguilar', 'San Francisco Unified', 'San Francisco', 'Creative Arts Charter')]","columns=['AdministratorLastName', 'District', 'County', 'School'] rows=[]",
+168,moderate,gold_ambiguous_or_wrong,"The model correctly joins through account to the district where the account was opened, while the gold query joins client directly to district, likely misinterpreting the question, leading to different percentages.",gold_ambiguous_or_wrong,district where the account was opened is the account's district; gold uses client's,"claude-opus-5-5 (model review, not human)",What percentage of clients who opened their accounts in the district with an average salary of over 10000 are women?,Female refers to gender = 'F'; Woman and female are closed; Average salary can be found in A11,SELECT CAST(SUM(T2.gender = 'F') AS REAL) * 100 / COUNT(T2.client_id) FROM district AS T1 INNER JOIN client AS T2 ON T1.district_id = T2.district_id WHERE T1.A11 > 10000,"SELECT 
+    (SUM(CASE WHEN gender = 'F' THEN 1 ELSE 0 END) * 100.0) / COUNT(*) AS female_percentage
+FROM (
+    SELECT DISTINCT c.client_id, c.gender
+    FROM client c
+    JOIN disp d ON c.client_id = d.client_id
+    JOIN account a ON d.account_id = a.account_id
+    JOIN district di ON a.district_id = di.district_id
+    WHERE di.A11 > 10000
+) AS qualifying_clients","columns=[""CAST(SUM(T2.gender = 'F') AS REAL) * 100 / COUNT(T2.client_id)""] rows=[(49.609984399375975,)]","columns=['female_percentage'] rows=[(50.38819875776397,)]",
+223,simple,other,"The predicted query returns both atom_id and atom_id2 (and a reversed row), whereas the gold query should return only the atom_id column.",gold_ambiguous_or_wrong,both atom ids of the bond answer the question; only result shape differs,"claude-opus-5-5 (model review, not human)",What are the atom IDs of the bond TR000_2_5?,TR000_2_5 is the bond id,SELECT T.atom_id FROM connected AS T WHERE T.bond_id = 'TR000_2_5',"SELECT atom_id, atom_id2
+FROM connected
+WHERE bond_id = 'TR000_2_5'","columns=['atom_id'] rows=[('TR000_2',), ('TR000_5',)]","columns=['atom_id', 'atom_id2'] rows=[('TR000_2', 'TR000_5'), ('TR000_5', 'TR000_2')]",
+227,simple,other,"The predicted query returns the percentage as a formatted string (using printf) and with a different column name, whereas the gold query returns a numeric value; this type/format mismatch leads to a different result set.",gold_ambiguous_or_wrong,3 decimals as asked via printf; only the value's type differs,"claude-opus-5-5 (model review, not human)",What is the percentage of molecules that are carcinogenic? Please provide your answer as a percentage with three decimal places.,"label = '+' mean molecules are carcinogenic; percentage = DIVIDE(SUM(label = '+'), COUNT(molecule_id)) as percent","SELECT ROUND(CAST(COUNT(CASE WHEN T.label = '+' THEN T.molecule_id ELSE NULL END) AS REAL) * 100 / COUNT(T.molecule_id),3) FROM molecule t","SELECT printf('%.3f', 
+       CAST(SUM(CASE WHEN label = '+' THEN 1 ELSE 0 END) AS REAL) * 100.0 / COUNT(*)
+) AS percentage
+FROM molecule","columns=[""ROUND(CAST(COUNT(CASE WHEN T.label = '+' THEN T.molecule_id ELSE NULL END) AS REAL) * 100 / COUNT(T.molecule_id),3)""] rows=[(44.315,)]","columns=['percentage'] rows=[('44.315',)]",
+247,challenging,gold_ambiguous_or_wrong,"The gold query only checks atom_id against one column of the connected table, missing atoms that appear in the other column, so it omits valid non‑bonding elements (cl, h) that the model correctly excludes.",gold_ambiguous_or_wrong,pred checks both connected columns; gold checks element-level and one column,"claude-opus-5-5 (model review, not human)",List all the elements of atoms that can not bond with any other atoms., atoms cannot bond with other atoms means atom_id NOT in connected table;,SELECT DISTINCT T.element FROM atom AS T WHERE T.element NOT IN ( SELECT DISTINCT T1.element FROM atom AS T1 INNER JOIN connected AS T2 ON T1.atom_id = T2.atom_id ),"SELECT DISTINCT a.element
+FROM atom AS a
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM connected AS c
+    WHERE c.atom_id = a.atom_id OR c.atom_id2 = a.atom_id
+)","columns=['element'] rows=[('na',), ('zn',), ('k',)]","columns=['element'] rows=[('na',), ('cl',), ('h',), ('zn',), ('k',)]",
+254,moderate,gold_ambiguous_or_wrong,"The gold SQL counts atoms and uses the most common bond_type, while the question asks for the percentage of bonds with the most common element combination; the gold query appears to misinterpret the task.",gold_ambiguous_or_wrong,"gold groups by bond_type, not element combination","claude-opus-5-5 (model review, not human)",What percentage of bonds have the most common combination of atoms' elements?,"DIVIDE(COUNT(bond_id), COUNT(atom_id where MAX(COUNT(atom_id)) ))",SELECT CAST((SELECT COUNT(T1.atom_id) FROM connected AS T1 INNER JOIN bond AS T2 ON T1.bond_id = T2.bond_id GROUP BY T2.bond_type ORDER BY COUNT(T2.bond_id) DESC LIMIT 1 ) AS REAL) * 100 / ( SELECT COUNT(atom_id) FROM connected ),"SELECT 
+    CAST(max_cnt * 100.0 / total_cnt AS REAL) AS percentage
+FROM (
+    SELECT COUNT(*) AS max_cnt
+    FROM (
+        SELECT 
+            CASE 
+                WHEN a1.element <= a2.element 
+                THEN a1.element || '-' || a2.element 
+                ELSE a2.element || '-' || a1.element 
+            END AS combo
+        FROM connected c
+        JOIN atom a1 ON c.atom_id = a1.atom_id
+        JOIN atom a2 ON c.atom_id2 = a2.atom_id
+    )
+    GROUP BY combo
+    ORDER BY COUNT(*) DESC
+    LIMIT 1
+) CROSS JOIN (
+    SELECT COUNT(*) AS total_cnt FROM bond
+)","columns=['CAST((SELECT COUNT(T1.atom_id) FROM connected AS T1 INNER JOIN bond AS T2 ON T1.bond_id = T2.bond_id GROUP BY T2.bond_type ORDER BY COUNT(T2.bond_id) DESC LIMIT 1 ) AS REAL) * 100 / ( SELECT COUNT(atom_id) FROM connected )'] rows=[(85.04725745213668,)]","columns=['percentage'] rows=[(77.82534938201793,)]",
+277,challenging,wrong_join,"The prediction joins the atom table twice (using atom_id2) and returns element pairs, while the gold query joins only once and returns a single element column per row.",gold_ambiguous_or_wrong,correct elements; returned as a pair instead of one column,"claude-opus-5-5 (model review, not human)",What are the toxicology elements associated with bond ID TR000_1_2?,TR000_1_2 is the bond id;,SELECT T1.element FROM atom AS T1 INNER JOIN connected AS T2 ON T1.atom_id = T2.atom_id WHERE T2.bond_id = 'TR000_1_2',"SELECT 
+    a.element AS element1,
+    a2.element AS element2
+FROM connected AS c
+JOIN atom AS a   ON c.atom_id  = a.atom_id
+JOIN atom AS a2  ON c.atom_id2 = a2.atom_id
+WHERE c.bond_id = 'TR000_1_2'","columns=['element'] rows=[('cl',), ('c',)]","columns=['element1', 'element2'] rows=[('cl', 'c'), ('c', 'cl')]",
+343,simple,gold_ambiguous_or_wrong,"The gold query returns only the card id, while the question asks for card names; the model’s query correctly selects names, so the mismatch is due to an arguably incorrect gold SQL.",gold_ambiguous_or_wrong,question asks for names; gold returns id,"claude-opus-5-5 (model review, not human)",Name all cards with 2015 frame style ranking below 100 on EDHRec.,below 100 on EDHRec refers to EDHRec <100; with 2015 frame style refers to frameVersion = 2015;,SELECT id FROM cards WHERE edhrecRank < 100 AND frameVersion = 2015,"SELECT name
+FROM cards
+WHERE frameVersion = '2015'
+  AND edhrecRank < 100","columns=['id'] rows=[(835,), (854,), (857,), (927,), (988,)] ...","columns=['name'] rows=[('Path to Exile',), ('Brainstorm',), ('Cyclonic Rift',), ('Blasphemous Act',), ('Reclamation Sage',)] ...",
+371,challenging,wrong_join,"The prediction uses a LEFT JOIN while the gold uses an INNER JOIN, leading to a lower French count and thus a different percentage.",gold_ambiguous_or_wrong,denominator ambiguous: spotlight cards (pred) vs their translations (gold),"claude-opus-5-5 (model review, not human)",What is the percentage of cards whose language is French among the Story Spotlight cards?,"Story Spotlight card refers to isStorySpotlight = 1; French is the language; Percentage = Divide(Count(id) where language = 'French' and isStorySpotlight = 1, Count(id) where isStorySpotlight = 1)*100",SELECT CAST(SUM(CASE WHEN T2.language = 'French' THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(T1.id) FROM cards AS T1 INNER JOIN foreign_data AS T2 ON T1.uuid = T2.uuid WHERE T1.isStorySpotlight = 1,"SELECT 
+    CAST(SUM(CASE WHEN fd.language = 'French' THEN 1 ELSE 0 END) AS REAL) * 100.0 / COUNT(c.id) AS percentage
+FROM cards AS c
+LEFT JOIN foreign_data AS fd ON c.uuid = fd.uuid
+WHERE c.isStorySpotlight = 1","columns=[""CAST(SUM(CASE WHEN T2.language = 'French' THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(T1.id)""] rows=[(10.0,)]","columns=['percentage'] rows=[(9.808342728297632,)]",
+398,simple,wrong_aggregation,"The predicted query sums the numeric convertedManaCost, while the gold query simply returns the manaCost strings; the model added an aggregation and used a different column.",evidence_misread,evidence says unconverted mana = manaCost; pred used convertedManaCost,"claude-opus-5-5 (model review, not human)",What is the  unconverted mana do all the cards created by Rob Alexander cost in total?,unconverted mana refer to manaCost; Rob Alexander refer to artist,SELECT manaCost FROM cards WHERE artist = 'Rob Alexander',"SELECT SUM(convertedManaCost) AS total_unconverted_mana
+FROM cards
+WHERE artist = 'Rob Alexander'","columns=['manaCost'] rows=[('{5}{W}',), ('{3}{G}{G}',), (None,), (None,), (None,)] ...","columns=['total_unconverted_mana'] rows=[(678.0,)]",
+407,moderate,schema_linking_miss,"The model selects the 'type' column from foreign_data instead of the 'subtypes' and 'supertypes' columns from cards, missing the required join and filters, thus using the wrong schema elements for ""types of cards"".",evidence_misread,evidence maps 'types' to subtypes/supertypes; pred used foreign_data.type,"claude-opus-5-5 (model review, not human)",Lists all types of cards in German.,"German refer to language; all types refer to the subtypes, supertypes; subtypes is not null AND supertypes is not null","SELECT T1.subtypes, T1.supertypes FROM cards AS T1 INNER JOIN foreign_data AS T2 ON T1.uuid = T2.uuid WHERE T2.language = 'German' AND T1.subtypes IS NOT NULL AND T1.supertypes IS NOT NULL","SELECT DISTINCT fd.type
+FROM foreign_data AS fd
+WHERE fd.language = 'German'","columns=['subtypes', 'supertypes'] rows=[('Human,Rebel', 'Legendary'), ('Angel', 'Legendary'), ('Merfolk,Wizard', 'Legendary'), ('Vampire,Noble', 'Legendary'), ('Avatar,Minion', 'Legendary')] ...","columns=['type'] rows=[('Kreatur — Mensch, Kleriker',), ('Kreatur — Engel',), ('Kreatur — Vogel, Soldat',), ('Kreatur — Mensch, Rebell',), ('Spontanzauber',)] ...",
+412,moderate,gold_ambiguous_or_wrong,"The model’s query uses a join and a LIKE filter for the type column, while the gold query uses an equality test; both produce the same result set, so the gold query’s strict equality is ambiguous or potentially incorrect.",gold_ambiguous_or_wrong,'type Creature' via LIKE on type vs equality on types; both defensible,"claude-opus-5-5 (model review, not human)","What is the foreign name of the card in French of type Creature, normal layout and black border color, by artist Matthew D. Wilson?",in French refers to language = 'French'; black border color refers to borderColor = 'black',SELECT name FROM foreign_data WHERE uuid IN ( SELECT uuid FROM cards WHERE types = 'Creature' AND layout = 'normal' AND borderColor = 'black' AND artist = 'Matthew D. Wilson' ) AND language = 'French',"SELECT fd.name
+FROM cards AS c
+JOIN foreign_data AS fd ON c.uuid = fd.uuid
+WHERE fd.language = 'French'
+  AND c.type LIKE '%Creature%'
+  AND c.layout = 'normal'
+  AND c.borderColor = 'black'
+  AND c.artist = 'Matthew D. Wilson'","columns=['name'] rows=[('Escouade de balistes',), ('Reya Aubevenant',), (""Tisseuse d'esprit"",), ('Étrangleur mou',), ('Vampire de Mephidross',)] ...","columns=['name'] rows=[('Escouade de balistes',), ('Reya Aubevenant',), (""Tisseuse d'esprit"",), ('Étrangleur mou',), ('Vampire de Mephidross',)] ...",
+426,simple,other,"The predicted query returns both code and name columns, whereas the gold query returns only the name column, leading to a mismatched result set.",gold_ambiguous_or_wrong,extra set code column alongside name,"claude-opus-5-5 (model review, not human)","Please provide top three sets that don't appear in Magic: The Gathering Online, along with their names in in alphabetical order.",don't appear in Magic: The Gathering Online refers to mtgoCode is NULL or mtgoCode = '',SELECT name FROM sets WHERE mtgoCode IS NULL ORDER BY name LIMIT 3,"SELECT code, name
+FROM sets
+WHERE mtgoCode IS NULL OR mtgoCode = ''
+ORDER BY name ASC
+LIMIT 3","columns=['name'] rows=[('15th Anniversary Cards',), ('2016 Heroes of the Realm',), ('2017 Gift Pack',)]","columns=['code', 'name'] rows=[('P15A', '15th Anniversary Cards'), ('HTR', '2016 Heroes of the Realm'), ('G17', '2017 Gift Pack')]",
+430,simple,gold_ambiguous_or_wrong,"The gold query orders by set ID and returns columns as (name, id), while the question asks for alphabetical order and the model returns (id, name) ordered by name; the gold query’s ordering and column order are inconsistent with the question.",gold_ambiguous_or_wrong,"same rows; column order and sort key differ, question says alphabetical","claude-opus-5-5 (model review, not human)",Please list top two sets of cards with their IDs that have Italian-language cards and are located in the Shadowmoor block in alphabetical order.,,"SELECT T1.name, T1.id FROM sets AS T1 INNER JOIN set_translations AS T2 ON T1.code = T2.setCode WHERE T1.block = 'Shadowmoor' AND T2.language = 'Italian' ORDER BY T1.id LIMIT 2","SELECT DISTINCT s.id, s.name
+FROM sets s
+JOIN cards c ON c.setCode = s.code
+JOIN foreign_data fd ON fd.uuid = c.uuid
+WHERE s.block = 'Shadowmoor' 
+  AND fd.language = 'Italian'
+ORDER BY s.name ASC
+LIMIT 2","columns=['name', 'id'] rows=[('Eventide', 101), ('Shadowmoor', 485)]","columns=['id', 'name'] rows=[(101, 'Eventide'), (485, 'Shadowmoor')]",
+459,moderate,gold_ambiguous_or_wrong,"The predicted query returns an extra column (convertedManaCost) while the gold query returns only the name; both identify the same card, so the difference is due to ambiguous gold output rather than a logical error.",gold_ambiguous_or_wrong,same card; extra convertedManaCost column,"claude-opus-5-5 (model review, not human)","Which card costs more converted mana, ""Serra Angel"" or ""Shrine Keeper""?","""Serra Angel"" refers to name = 'Serra Angel'; ""Shrine Keeper"" refers to name = 'Shrine Keeper'; card costs more converted mana when the value of convertedManaCost is greater","SELECT name FROM cards WHERE name IN ('Serra Angel', 'Shrine Keeper') ORDER BY convertedManaCost DESC LIMIT 1","SELECT name, convertedManaCost
+FROM cards
+WHERE name IN ('Serra Angel', 'Shrine Keeper')
+ORDER BY convertedManaCost DESC
+LIMIT 1","columns=['name'] rows=[('Serra Angel',)]","columns=['name', 'convertedManaCost'] rows=[('Serra Angel', 5.0)]",
+465,moderate,wrong_join,"The prediction joins the wrong table (foreign_data) on the wrong key (uuid) and checks fd.language, while the gold query joins set_translations on setCode to test for a Korean translation.",schema_linking_miss,'Korean version of the set' is set_translations; pred used card-level foreign_data,"claude-opus-5-5 (model review, not human)","For the set of cards with ""Ancestor's Chosen"" in it, is there a Korean version of it?","set of cards with ""Ancestor''s Chosen"" in it refers to name = 'Ancestor''s Chosen'; Korean version refers to language = 'Korean'","SELECT IIF(SUM(CASE WHEN T2.language = 'Korean' AND T2.translation IS NOT NULL THEN 1 ELSE 0 END) > 0, 'YES', 'NO') FROM cards AS T1 INNER JOIN set_translations AS T2 ON T2.setCode = T1.setCode WHERE T1.name = 'Ancestor''s Chosen'","SELECT EXISTS (
+    SELECT 1
+    FROM foreign_data fd
+    JOIN cards c ON fd.uuid = c.uuid
+    WHERE c.name = 'Ancestor''s Chosen'
+      AND fd.language = 'Korean'
+) AS korean_version_exists","columns=[""IIF(SUM(CASE WHEN T2.language = 'Korean' AND T2.translation IS NOT NULL THEN 1 ELSE 0 END) > 0, 'YES', 'NO')""] rows=[('YES',)]","columns=['korean_version_exists'] rows=[(0,)]",
+473,moderate,evidence_misread,The prediction returns the raw isForeignOnly integer (and applies DISTINCT) instead of mapping it to 'YES'/'NO' as indicated by the evidence and gold query.,gold_ambiguous_or_wrong,0 vs 'NO' is the same answer; no output format specified,"claude-opus-5-5 (model review, not human)",Is the set of cards with Adarkar Valkyrie only available outside the United States?,card set Adarkar Valkyrie refers to name = 'Adarkar Valkyrie'; isForeignOnly = 1 means only available outside the United States;,"SELECT IIF(isForeignOnly = 1, 'YES', 'NO') FROM cards AS T1 INNER JOIN sets AS T2 ON T2.code = T1.setCode WHERE T1.name = 'Adarkar Valkyrie'","SELECT DISTINCT s.isForeignOnly
+FROM sets AS s
+JOIN cards AS c ON s.code = c.setCode
+WHERE c.name = 'Adarkar Valkyrie'","columns=[""IIF(isForeignOnly = 1, 'YES', 'NO')""] rows=[('NO',), ('NO',), ('NO',), ('NO',), ('NO',)]","columns=['isForeignOnly'] rows=[(0,)]",
+476,simple,wrong_aggregation,"The predicted query returns all cards with the maximum convertedManaCost, whereas the gold query selects only the single top card using ORDER BY ... LIMIT 1.",gold_ambiguous_or_wrong,"question says 'cards' (plural); pred returns all tied cards, gold LIMIT 1","claude-opus-5-5 (model review, not human)",Please list the name of the cards in the set Coldsnap with the highest converted mana cost.,card set Coldsnap refers to name = 'Coldsnap',SELECT T1.name FROM cards AS T1 INNER JOIN sets AS T2 ON T2.code = T1.setCode WHERE T2.name = 'Coldsnap' ORDER BY T1.convertedManaCost DESC LIMIT 1,"SELECT name
+FROM cards
+WHERE setCode IN (SELECT code FROM sets WHERE name = 'Coldsnap')
+  AND convertedManaCost = (
+    SELECT MAX(convertedManaCost)
+    FROM cards
+    WHERE setCode IN (SELECT code FROM sets WHERE name = 'Coldsnap')
+  )","columns=['name'] rows=[('Sunscour',)]","columns=['name'] rows=[('Sunscour',), ('Commandeer',), ('Jokulmorder',), ('Rimefeather Owl',), ('Herald of Leshrac',)] ...",
+520,moderate,gold_ambiguous_or_wrong,"Both queries find the illustrator with the fewest cards, but the gold query arbitrarily picks one tied artist (Anna Pavleeva) while the model picks another (Aaron Forsythe); the gold result is not uniquely determined by the question.",gold_ambiguous_or_wrong,tie for fewest cards; gold and pred pick different tied artists,"claude-opus-5-5 (model review, not human)",Who is the illustrator that illustrated the least amount of cards? List the format of play of the cards that he/she illustrated.,format of the cards refers to format; illustrator refers to artist; the least amount of cards refers to MIN(artist),"SELECT T1.artist, T2.format FROM cards AS T1 INNER JOIN legalities AS T2 ON T2.uuid = T1.uuid GROUP BY T1.artist ORDER BY COUNT(T1.id) ASC LIMIT 1","SELECT DISTINCT c.artist, l.format
+FROM cards AS c
+LEFT JOIN legalities AS l ON c.uuid = l.uuid
+WHERE c.artist = (
+    SELECT artist
+    FROM cards
+    GROUP BY artist
+    ORDER BY COUNT(*) ASC
+    LIMIT 1
+)","columns=['artist', 'format'] rows=[('Anna Pavleeva', 'gladiator')]","columns=['artist', 'format'] rows=[('Aaron Forsythe', None)]",
+610,simple,wrong_filter_or_value,"The predicted query filters users with reputation = MAX(Reputation) and returns all their badges, while the gold query orders by reputation and limits to a single row, resulting in extra rows in the prediction.",gold_ambiguous_or_wrong,all badges of the top user; gold LIMIT 1 keeps one badge,"claude-opus-5-5 (model review, not human)",What are the name of badge that users who have the highest reputation obtained?,highest reputation refers to Max(Reputation); user refers to UserId,SELECT T2.name FROM users AS T1 INNER JOIN badges AS T2 ON T1.Id = T2.UserId ORDER BY T1.Reputation DESC LIMIT 1,"SELECT DISTINCT b.Name
+FROM badges AS b
+JOIN users AS u ON b.UserId = u.Id
+WHERE u.Reputation = (SELECT MAX(Reputation) FROM users)","columns=['Name'] rows=[('Autobiographer',)]","columns=['Name'] rows=[('Autobiographer',), ('Teacher',), ('Student',), ('Supporter',), ('Editor',)] ...",
+628,simple,gold_ambiguous_or_wrong,"The model returns only DisplayName while the gold also includes Id; the question does not require Id, so the difference is just extra column in gold.",gold_ambiguous_or_wrong,gold adds Id column the question doesn't ask for,"claude-opus-5-5 (model review, not human)",Which users have the highest number of views?,users have the highest number of views refer to DisplayName where MAX(Views);,"SELECT Id, DisplayName FROM users WHERE Views = ( SELECT MAX(Views) FROM users )","SELECT DisplayName
+FROM users
+WHERE Views = (SELECT MAX(Views) FROM users)","columns=['Id', 'DisplayName'] rows=[(919, 'whuber')]","columns=['DisplayName'] rows=[('whuber',)]",
+635,moderate,evidence_misread,"The model used Id > 4 (post ID) as the vote condition, following the external hint incorrectly, instead of counting votes per post as required.",gold_ambiguous_or_wrong,evidence ('PostId > 4') contradicts gold; pred followed evidence,"claude-opus-5-5 (model review, not human)",How many posts by Matt Parker have more than 4 votes?,more than 4 votes refer to PostId > 4; DisplayName = 'Matt Parker';,"SELECT COUNT(T1.Id) FROM users AS T1 INNER JOIN postHistory AS T2 ON T1.Id = T2.UserId INNER JOIN posts AS T3 ON T2.PostId = T3.Id INNER JOIN votes AS T4 ON T4.PostId = T3.Id WHERE T1.DisplayName = 'Matt Parker' GROUP BY T2.PostId, T4.Id HAVING COUNT(T4.Id) > 4","SELECT COUNT(*) 
+FROM posts 
+WHERE OwnerDisplayName = 'Matt Parker' 
+  AND Id > 4","columns=['COUNT(T1.Id)'] rows=[(5,), (5,), (5,), (5,), (5,)] ...","columns=['COUNT(*)'] rows=[(0,)]",
+672,moderate,wrong_aggregation,"The prediction aggregates FavoriteCount per user (SUM >= 4) and counts distinct users, while the gold query counts each user‑post pair where a single post has FavoriteCount >= 4.",gold_ambiguous_or_wrong,'total favorite amount' per user (pred); gold counts user-post rows,"claude-opus-5-5 (model review, not human)","Among the users located in United Kingdom, how many users whose post have a total favorite amount of 4 or more?",favorite amount of 4 or more refers to FavoriteCount > = 4; Location = 'United Kingdom';,SELECT COUNT(T1.Id) FROM users AS T1 INNER JOIN posts AS T2 ON T1.Id = T2.OwnerUserId WHERE T1.Location = 'United Kingdom' AND T2.FavoriteCount >= 4,"SELECT COUNT(*) AS UserCount
+FROM (
+    SELECT u.Id
+    FROM users u
+    JOIN posts p ON p.OwnerUserId = u.Id
+    WHERE u.Location = 'United Kingdom'
+    GROUP BY u.Id
+    HAVING SUM(p.FavoriteCount) >= 4
+) AS qualified_users","columns=['COUNT(T1.Id)'] rows=[(19,)]","columns=['UserCount'] rows=[(18,)]",
+682,moderate,wrong_join,"The predicted query does not join the users table, so it cannot retrieve the owner's display name and returns a null value, unlike the gold query which joins users and posts.",gold_ambiguous_or_wrong,gold filters the user's CreationDate and returns OwnerUserId as post id; pred also lacks a users join for the name,"claude-opus-5-5 (model review, not human)",Which is the most valuable post in 2010? Please give its id and the owner's display name.,the most valuable post in 2015 refers to MAX(FavoriteCount) where year(CreationDate) = 2010;,"SELECT T2.OwnerUserId, T1.DisplayName FROM users AS T1 INNER JOIN posts AS T2 ON T1.Id = T2.OwnerUserId WHERE STRFTIME('%Y', T1.CreationDate) = '2010' ORDER BY T2.FavoriteCount DESC LIMIT 1","SELECT Id, OwnerDisplayName
+FROM posts
+WHERE strftime('%Y', CreaionDate) = '2010'
+ORDER BY FavoriteCount DESC
+LIMIT 1","columns=['OwnerUserId', 'DisplayName'] rows=[(890, 'Fabian Fagerholm')]","columns=['Id', 'OwnerDisplayName'] rows=[(1595, None)]",
+726,moderate,wrong_aggregation,"The prediction uses ROW_NUMBER() instead of RANK(), so tied heights receive different ranks, causing a different result set.",wrong_aggregation,ROW_NUMBER instead of RANK for 'rank',"claude-opus-5-5 (model review, not human)",Rank heroes published by Marvel Comics by their height in descending order.,name refers to superhero_name; the tallest hero refers to MAX(height_cm); published by Marvel Comics refers to publisher_name = 'Marvel Comics',"SELECT superhero_name, height_cm, RANK() OVER (ORDER BY height_cm DESC) AS HeightRank FROM superhero INNER JOIN publisher ON superhero.publisher_id = publisher.id WHERE publisher.publisher_name = 'Marvel Comics'","SELECT 
+    s.superhero_name,
+    s.height_cm,
+    ROW_NUMBER() OVER (ORDER BY s.height_cm DESC) AS rank
+FROM superhero AS s
+JOIN publisher AS p ON s.publisher_id = p.id
+WHERE p.publisher_name = 'Marvel Comics'
+ORDER BY s.height_cm DESC","columns=['superhero_name', 'height_cm', 'HeightRank'] rows=[('Surtur', 30480, 1), ('Ymir', 30480, 1), ('Bloodwraith', 3050, 3), ('Utgard-Loki', 1520, 4), ('Fin Fang Foom', 975, 5)] ...","columns=['superhero_name', 'height_cm', 'rank'] rows=[('Surtur', 30480, 1), ('Ymir', 30480, 2), ('Bloodwraith', 3050, 3), ('Utgard-Loki', 1520, 4), ('Fin Fang Foom', 975, 5)] ...",
+772,challenging,gold_ambiguous_or_wrong,"The model returns colour names by joining the colour table, while the gold query returns raw colour IDs; both are reasonable interpretations, so the discrepancy stems from ambiguous gold output.",gold_ambiguous_or_wrong,colour names vs ids; evidence names the id columns but names carry the same information,"claude-opus-5-5 (model review, not human)","List the eyes, hair and skin colour of all female superheroes published by Dark Horse Comics.",eyes refers to eye_colour_id; hair refers to hair_colour_id; skin colour refers to skin_colour_id; female superheroes refers to gender = 'Female'; published by Dark Horse Comics refers to publisher_name = 'Dark Horse Comics';,"SELECT T1.eye_colour_id, T1.hair_colour_id, T1.skin_colour_id FROM superhero AS T1 INNER JOIN publisher AS T2 ON T2.id = T1.publisher_id INNER JOIN gender AS T3 ON T3.id = T1.gender_id WHERE T2.publisher_name = 'Dark Horse Comics' AND T3.gender = 'Female'","SELECT 
+    eye.colour AS eyes,
+    hair.colour AS hair,
+    skin.colour AS skin_colour
+FROM superhero AS s
+JOIN gender AS g ON s.gender_id = g.id
+JOIN publisher AS p ON s.publisher_id = p.id
+JOIN colour AS eye ON s.eye_colour_id = eye.id
+JOIN colour AS hair ON s.hair_colour_id = hair.id
+JOIN colour AS skin ON s.skin_colour_id = skin.id
+WHERE g.gender = 'Female'
+  AND p.publisher_name = 'Dark Horse Comics'","columns=['eye_colour_id', 'hair_colour_id', 'skin_colour_id'] rows=[(14, 6, 1), (9, 9, 1), (1, 1, 1), (1, 1, 28), (30, 4, 1)]","columns=['eyes', 'hair', 'skin_colour'] rows=[('Green', 'Blond', 'No Colour'), ('Brown', 'Brown', 'No Colour'), ('No Colour', 'No Colour', 'No Colour'), ('No Colour', 'No Colour', 'Silver'), ('Violet', 'Black', 'No Colour')]",
+855,simple,schema_linking_miss,The model selected the race URL column (r.url) instead of the circuit URL column (T1.url) required by the gold query.,gold_ambiguous_or_wrong,races.url is a natural reading of 'information about the races',"claude-opus-5-5 (model review, not human)",Where can I find the information about the races held on Sepang International Circuit?,information about races refers to url;,SELECT DISTINCT T1.url FROM circuits AS T1 INNER JOIN races AS T2 ON T2.circuitID = T1.circuitId WHERE T1.name = 'Sepang International Circuit',"SELECT r.url
+FROM races AS r
+JOIN circuits AS c ON r.circuitId = c.circuitId
+WHERE c.name = 'Sepang International Circuit'","columns=['url'] rows=[('http://en.wikipedia.org/wiki/Sepang_International_Circuit',)]","columns=['url'] rows=[('http://en.wikipedia.org/wiki/2009_Malaysian_Grand_Prix',), ('http://en.wikipedia.org/wiki/2008_Malaysian_Grand_Prix',), ('http://en.wikipedia.org/wiki/2007_Malaysian_Grand_Prix',), ('http://en.wikipedia.org/wiki/2006_Malaysian_Grand_Prix',), ('http://en.wikipedia.org/wiki/2005_Malaysian_Grand_Prix',)] ...",
+937,simple,wrong_filter_or_value,"The predicted query filters on the wrong race name ('%Australian%Grand Prix%') and uses the wrong column (position instead of rank), leading to a different time result.",evidence_misread,evidence says Chinese Grand Prix; pred used Australian,"claude-opus-5-5 (model review, not human)",What's the finish time for the driver who ranked second in 2008's AustChineseralian Grand Prix?,finish time refers to time; Chinese Grand Prix refers to races.name = 'Chinese Grand Prix';,SELECT T1.time FROM results AS T1 INNER JOIN races AS T2 on T1.raceId = T2.raceId WHERE T1.rank = 2 AND T2.name = 'Chinese Grand Prix' AND T2.year = 2008,"SELECT r.time
+FROM results AS r
+JOIN races AS ra ON r.raceId = ra.raceId
+WHERE ra.year = 2008
+  AND ra.name LIKE '%Australian%Grand Prix%'
+  AND r.position = 2","columns=['time'] rows=[('+16.445',)]","columns=['time'] rows=[('+5.478',)]",
+963,moderate,wrong_aggregation,"The prediction uses COUNT(DISTINCT driverId), counting unique French drivers, whereas the gold query counts all lap records (no DISTINCT), leading to a much smaller result.",gold_ambiguous_or_wrong,'how many French drivers' = distinct drivers; gold counts lap rows,"claude-opus-5-5 (model review, not human)",How many French drivers who obtain the laptime less than 02:00.00?,lap time less than 02:00.00 refers to seconds < 120;,"SELECT COUNT(T1.driverId) FROM drivers AS T1 INNER JOIN lapTimes AS T2 on T1.driverId = T2.driverId WHERE T1.nationality = 'French' AND (CAST(SUBSTR(T2.time, 1, 2) AS INTEGER) * 60 + CAST(SUBSTR(T2.time, 4, 2) AS INTEGER) + CAST(SUBSTR(T2.time, 7, 2) AS REAL) / 1000) < 120","SELECT COUNT(DISTINCT lt.driverId) AS french_driver_count
+FROM lapTimes lt
+JOIN drivers d ON lt.driverId = d.driverId
+WHERE d.nationality = 'French'
+  AND lt.milliseconds < 120000","columns=['COUNT(T1.driverId)'] rows=[(24465,)]","columns=['french_driver_count'] rows=[(9,)]",
+967,simple,gold_ambiguous_or_wrong,"The gold query returns only the count, omitting the required driver code numbers; the model’s query includes the codes and the correct count, so the mismatch is due to the gold answer being incomplete/ambiguous.",gold_ambiguous_or_wrong,question asks for codes and the count; gold returns only the count,"claude-opus-5-5 (model review, not human)",State code numbers of top 3 yougest drivers. How many Netherlandic drivers among them?,youngest driver refers to Max (year(dob)); Netherlandic and Dutch refer to the same country,SELECT COUNT(*) FROM ( SELECT T1.nationality FROM drivers AS T1 ORDER BY JULIANDAY(T1.dob) DESC LIMIT 3) AS T3 WHERE T3.nationality = 'Dutch',"SELECT code,
+       SUM(CASE WHEN nationality IN ('Dutch','Netherlandic') THEN 1 ELSE 0 END) OVER () AS netherlandic_count
+FROM (
+    SELECT code, nationality
+    FROM drivers
+    ORDER BY dob DESC
+    LIMIT 3
+) AS youngest","columns=['COUNT(*)'] rows=[(1,)]","columns=['code', 'netherlandic_count'] rows=[('STR', 1), ('VER', 1), ('OCO', 1)]",
+973,moderate,gold_ambiguous_or_wrong,"The gold query joins drivers with pitStops and orders by pitStops.time, which does not represent lap times; the model correctly uses lapTimes and computes the max lap time, so the discrepancy stems from an ambiguous or incorrect gold query.",gold_ambiguous_or_wrong,"gold uses pitStops.time, not lap times","claude-opus-5-5 (model review, not human)",List out top 10 Spanish drivers who were born before 1982 and have the latest lap time.,born before 1982 refers to year(dob) < 1982; latest lap time refers to Max(time);,"SELECT T2.driverId FROM pitStops AS T1 INNER JOIN drivers AS T2 on T1.driverId = T2.driverId WHERE T2.nationality = 'Spanish' AND STRFTIME('%Y', T2.dob) < '1982' ORDER BY T1.time DESC LIMIT 10","SELECT 
+    d.driverId,
+    d.forename,
+    d.surname,
+    d.dob,
+    MAX(l.milliseconds) AS latest_lap_time
+FROM drivers d
+JOIN lapTimes l ON d.driverId = l.driverId
+WHERE d.nationality = 'Spanish'
+  AND substr(d.dob, 1, 4) < '1982'
+GROUP BY d.driverId
+ORDER BY latest_lap_time DESC
+LIMIT 10","columns=['driverId'] rows=[(4,), (37,), (4,), (37,), (4,)] ...","columns=['driverId', 'forename', 'surname', 'dob', 'latest_lap_time'] rows=[(4, 'Fernando', 'Alonso', '1981-07-29', 7504226), (37, 'Pedro', 'de la Rosa', '1971-02-24', 7503795), (48, 'Marc', 'Gené', '1974-03-29', 270954)]",
+976,simple,wrong_aggregation,"The predicted query groups by driverId and takes MIN(milliseconds), then orders by that aggregate, whereas the gold query simply orders raw time rows without aggregation, leading to different driver IDs.",gold_ambiguous_or_wrong,"gold sorts time strings row-wise, repeating drivers; pred ranks drivers by milliseconds","claude-opus-5-5 (model review, not human)","List the driver's ID of the top five driver, by descending order, the fastest time during the first lap of the race.",fastest time refers to Min(time);,SELECT driverId FROM lapTimes WHERE lap = 1 ORDER BY time LIMIT 5,"SELECT driverId
+FROM (
+    SELECT driverId, MIN(milliseconds) AS best_ms
+    FROM lapTimes
+    WHERE lap = 1
+    GROUP BY driverId
+) 
+ORDER BY best_ms ASC
+LIMIT 5","columns=['driverId'] rows=[(824,), (810,), (59,), (155,), (815,)]","columns=['driverId'] rows=[(822,), (20,), (817,), (154,), (1,)]",
+985,simple,gold_ambiguous_or_wrong,"The predicted query returns the driver’s name instead of driverId; both identify the same driver, so the difference is only in returned columns, which the question does not specify.",gold_ambiguous_or_wrong,same driver (id 15 = Trulli); name instead of id,"claude-opus-5-5 (model review, not human)","Among the drivers who participated in the French Grand Prix, who has the slowest time in the 3rd lap.",slowest time refers to Max(time);,SELECT T1.driverId FROM lapTimes AS T1 INNER JOIN races AS T2 on T1.raceId = T2.raceId WHERE T2.name = 'French Grand Prix' AND T1.lap = 3 ORDER BY T1.time DESC LIMIT 1,"SELECT d.forename, d.surname
+FROM lapTimes lt
+JOIN races r ON lt.raceId = r.raceId
+JOIN drivers d ON lt.driverId = d.driverId
+WHERE r.name = 'French Grand Prix' 
+  AND lt.lap = 3
+ORDER BY lt.milliseconds DESC
+LIMIT 1","columns=['driverId'] rows=[(15,)]","columns=['forename', 'surname'] rows=[('Jarno', 'Trulli')]",
+987,simple,gold_ambiguous_or_wrong,"The model correctly parses the time strings into seconds, while the gold query averages the raw column (likely a string), yielding an implausible result of 1.0.",gold_ambiguous_or_wrong,"gold averages a time string, giving 1.0","claude-opus-5-5 (model review, not human)",What is the average fastest lap time of the top 10 drivers in the 2006 United States Grand Prix?,top 10 refers to rank <11; AVG(fastestLapTime);,SELECT AVG(T1.fastestLapTime) FROM results AS T1 INNER JOIN races AS T2 on T1.raceId = T2.raceId WHERE T1.rank < 11 AND T2.year = 2006 AND T2.name = 'United States Grand Prix',"SELECT AVG(
+         CAST(substr(r.fastestLapTime, 1, instr(r.fastestLapTime, ':') - 1) AS REAL) * 60 +
+         CAST(substr(r.fastestLapTime, instr(r.fastestLapTime, ':') + 1) AS REAL)
+       ) AS avg_fastest_lap_time
+FROM results r
+JOIN races ra ON r.raceId = ra.raceId
+WHERE ra.year = 2006
+  AND ra.name = 'United States Grand Prix'
+  AND r.rank < 11
+  AND r.fastestLapTime IS NOT NULL","columns=['AVG(T1.fastestLapTime)'] rows=[(1.0,)]","columns=['avg_fastest_lap_time'] rows=[(73.51520000000001,)]",
+1000,simple,gold_ambiguous_or_wrong,"The gold query returns only the location column, missing the required full location (and racetrack name); the model’s query correctly provides the racetrack and full location, so the gold answer is ambiguous or incomplete.",gold_ambiguous_or_wrong,evidence says full location = location + country; gold omits country,"claude-opus-5-5 (model review, not human)",Which racetrack hosted the most recent race? Indicate the full location.,"full location refers to location+country; most recent race = MAX(date)
+
+",SELECT T1.location FROM circuits AS T1 INNER JOIN races AS T2 ON T1.circuitId = T2.circuitId ORDER BY T2.date DESC LIMIT 1,"SELECT 
+    c.name AS racetrack,
+    c.location || ', ' || c.country AS full_location
+FROM races r
+JOIN circuits c ON r.circuitId = c.circuitId
+WHERE r.date = (SELECT MAX(date) FROM races)","columns=['location'] rows=[('Abu Dhabi',)]","columns=['racetrack', 'full_location'] rows=[('Yas Marina Circuit', 'Abu Dhabi, UAE')]",
+1011,challenging,schema_linking_miss,"The predicted query uses the column `milliseconds` for lap times, while the gold query derives lap time from the `time` string; this column mismatch leads to a different ordering and different drivers in the top‑20 result.",gold_ambiguous_or_wrong,verified: Hamilton 1:07.411 beats Hülkenberg 1:09.043; gold's string parsing misorders,"claude-opus-5-5 (model review, not human)",Which top 20 driver created the shortest lap time ever record in a Formula_1 race? Please give them full names.,"shortest lap time refers to MIN(time); the time format for the shortest lap time is 'MM:SS.mmm' or 'M:SS.mmm'; full name of the driver refers to forename, surname","WITH lap_times_in_seconds AS (SELECT driverId, (CASE WHEN SUBSTR(time, 1, INSTR(time, ':') - 1) <> '' THEN CAST(SUBSTR(time, 1, INSTR(time, ':') - 1) AS REAL) * 60 ELSE 0 END + CASE WHEN SUBSTR(time, INSTR(time, ':') + 1, INSTR(time, '.') - INSTR(time, ':') - 1) <> '' THEN CAST(SUBSTR(time, INSTR(time, ':') + 1, INSTR(time, '.') - INSTR(time, ':') - 1) AS REAL) ELSE 0 END + CASE WHEN SUBSTR(time, INSTR(time, '.') + 1) <> '' THEN CAST(SUBSTR(time, INSTR(time, '.') + 1) AS REAL) / 1000 ELSE 0 END) AS time_in_seconds FROM lapTimes) SELECT T2.forename, T2.surname, T1.driverId FROM (SELECT driverId, MIN(time_in_seconds) AS min_time_in_seconds FROM lap_times_in_seconds GROUP BY driverId) AS T1 INNER JOIN drivers AS T2 ON T1.driverId = T2.driverId ORDER BY T1.min_time_in_seconds ASC LIMIT 20","SELECT d.forename || ' ' || d.surname AS full_name
+FROM (
+    SELECT driverId, MIN(milliseconds) AS best_ms
+    FROM lapTimes
+    WHERE milliseconds IS NOT NULL
+    GROUP BY driverId
+) AS lt
+JOIN drivers d ON lt.driverId = d.driverId
+ORDER BY lt.best_ms ASC
+LIMIT 20","columns=['forename', 'surname', 'driverId'] rows=[('Nico', 'Hülkenberg', 807), ('Daniel', 'Ricciardo', 817), ('Adrian', 'Sutil', 16), ('Kevin', 'Magnussen', 825), ('Nico', 'Rosberg', 3)] ...","columns=['full_name'] rows=[('Lewis Hamilton',), ('Daniel Ricciardo',), ('Kimi Räikkönen',), ('Sebastian Vettel',), ('Valtteri Bottas',)] ...",
+1016,challenging,wrong_aggregation,"The predicted query aggregates pit stop times with SUM and returns a total, whereas the gold query expects the single pit stop duration for the driver who set the lap record.",wrong_filter_or_value,picks an arbitrary Austrian race with LIMIT 1 instead of the lap-record race,"claude-opus-5-5 (model review, not human)","In the race a driver set the lap record for the Austrian Grand Prix Circuit, how long did he spent at the pit stop at that same race?","lap record means the fastest time recorded which refers to time, how long spent at pitstop refers to duration","WITH fastest_lap_times AS ( SELECT T1.raceId, T1.driverId, T1.FastestLapTime, (CAST(SUBSTR(T1.FastestLapTime, 1, INSTR(T1.FastestLapTime, ':') - 1) AS REAL) * 60) + (CAST(SUBSTR(T1.FastestLapTime, INSTR(T1.FastestLapTime, ':') + 1, INSTR(T1.FastestLapTime, '.') - INSTR(T1.FastestLapTime, ':') - 1) AS REAL)) + (CAST(SUBSTR(T1.FastestLapTime, INSTR(T1.FastestLapTime, '.') + 1) AS REAL) / 1000) as time_in_seconds FROM results AS T1 WHERE T1.FastestLapTime IS NOT NULL), lap_record_race AS ( SELECT T1.raceId, T1.driverId FROM results AS T1 INNER JOIN races AS T2 on T1.raceId = T2.raceId INNER JOIN circuits AS T3 on T2.circuitId = T3.circuitId INNER JOIN ( SELECT MIN(fastest_lap_times.time_in_seconds) as min_time_in_seconds FROM fastest_lap_times INNER JOIN races AS T2 on fastest_lap_times.raceId = T2.raceId INNER JOIN circuits AS T3 on T2.circuitId = T3.circuitId WHERE T2.name = 'Austrian Grand Prix') AS T4 ON (CAST(SUBSTR(T1.FastestLapTime, 1, INSTR(T1.FastestLapTime, ':') - 1) AS REAL) * 60) + (CAST(SUBSTR(T1.FastestLapTime, INSTR(T1.FastestLapTime, ':') + 1, INSTR(T1.FastestLapTime, '.') - INSTR(T1.FastestLapTime, ':') - 1) AS REAL)) + (CAST(SUBSTR(T1.FastestLapTime, INSTR(T1.FastestLapTime, '.') + 1) AS REAL) / 1000) = T4.min_time_in_seconds WHERE T2.name = 'Austrian Grand Prix') SELECT T4.duration FROM lap_record_race INNER JOIN pitStops AS T4 on lap_record_race.raceId = T4.raceId AND lap_record_race.driverId = T4.driverId","WITH target_race AS (
+    SELECT r.raceId
+    FROM races r
+    WHERE r.name LIKE '%Austrian%'
+    LIMIT 1
+),
+fastest AS (
+    SELECT lt.driverId, lt.raceId
+    FROM lapTimes lt
+    JOIN target_race tr ON lt.raceId = tr.raceId
+    ORDER BY lt.milliseconds ASC
+    LIMIT 1
+)
+SELECT COALESCE(SUM(ps.milliseconds), 0) AS totalPitStopMilliseconds
+FROM pitStops ps
+JOIN fastest f ON ps.raceId = f.raceId AND ps.driverId = f.driverId","columns=['duration'] rows=[('20.761',)]","columns=['totalPitStopMilliseconds'] rows=[(0,)]",
+1027,simple,wrong_join,"The predicted query joins Player to Player_Attributes on player_api_id, while the gold joins on the id column; using the wrong join key (and a subquery with MAX) yields different top‑penalty players.",gold_ambiguous_or_wrong,"gold joins Player_Attributes.id = Player.id (row ids, not player ids)","claude-opus-5-5 (model review, not human)",Indicate the full names of the top 10 players with the highest number of penalties.,full name refers to player_name; players with highest number of penalties refers to MAX(penalties);,SELECT t2.player_name FROM Player_Attributes AS t1 INNER JOIN Player AS t2 ON t1.id = t2.id ORDER BY t1.penalties DESC LIMIT 10,"SELECT p.player_name
+FROM Player p
+JOIN (
+    SELECT player_api_id, MAX(penalties) AS max_penalties
+    FROM Player_Attributes
+    GROUP BY player_api_id
+) pa ON p.player_api_id = pa.player_api_id
+ORDER BY pa.max_penalties DESC
+LIMIT 10","columns=['player_name'] rows=[('Emanuel Rivas',), ('Emanuel Sarki',), ('Emanuele Belardi',), ('Emanuele Calaio',), ('Jesus Datolo',)] ...","columns=['player_name'] rows=[('Rickie Lambert',), ('Paul Scholes',), ('Andrea Pirlo',), ('Xavi Hernandez',), ('Mario Balotelli',)] ...",
+1080,moderate,wrong_aggregation,"The prediction uses COUNT(DISTINCT player_api_id) instead of COUNT(player_api_id), altering the aggregation and yielding a different result.",gold_ambiguous_or_wrong,'how many of them' = players; gold counts attribute rows,"claude-opus-5-5 (model review, not human)","Among the players whose preferred foot was the left foot when attacking, how many of them would remain in his position when the team attacked?",preferred foot when attacking was the left refers to preferred_foot = 'left'; players who would remain in his position when the team attacked refers to attacking_work_rate = 'low';,SELECT COUNT(player_api_id) FROM Player_Attributes WHERE preferred_foot = 'left' AND attacking_work_rate = 'low',"SELECT COUNT(DISTINCT player_api_id) AS left_foot_low_work_rate_count
+FROM Player_Attributes
+WHERE preferred_foot = 'left' AND attacking_work_rate = 'low'","columns=['COUNT(player_api_id)'] rows=[(1569,)]","columns=['left_foot_low_work_rate_count'] rows=[(189,)]",
+1094,challenging,wrong_aggregation,"The gold query aggregates (sums) overall_rating across all records for each player, while the predicted query uses only the most recent rating, leading to a different percentage result.",gold_ambiguous_or_wrong,sum over all records (gold) vs latest rating (pred); both defensible,"claude-opus-5-5 (model review, not human)",How much higher in percentage is Ariel Borysiuk's overall rating than that of Paulin Puel?,"how much higher in percentage = MULTIPLY(DIVIDE(SUBTRACT(overall_rating WHERE player_name = 'Ariel Borysiuk', overall_rating WHERE player_name = 'Paulin Puel'), overall_rating WHERE player_name = 'Paulin Puel'), 100);",SELECT (SUM(CASE WHEN t1.player_name = 'Ariel Borysiuk' THEN t2.overall_rating ELSE 0 END) * 1.0 - SUM(CASE WHEN t1.player_name = 'Paulin Puel' THEN t2.overall_rating ELSE 0 END)) * 100 / SUM(CASE WHEN t1.player_name = 'Paulin Puel' THEN t2.overall_rating ELSE 0 END) FROM Player AS t1 INNER JOIN Player_Attributes AS t2 ON t1.player_api_id = t2.player_api_id,"SELECT 
+    CAST(
+        (
+            (SELECT pa.overall_rating
+             FROM Player_Attributes pa
+             JOIN Player pl ON pa.player_api_id = pl.player_api_id
+             WHERE pl.player_name = 'Ariel Borysiuk'
+             ORDER BY pa.date DESC
+             LIMIT 1)
+            -
+            (SELECT pa.overall_rating
+             FROM Player_Attributes pa
+             JOIN Player pl ON pa.player_api_id = pl.player_api_id
+             WHERE pl.player_name = 'Paulin Puel'
+             ORDER BY pa.date DESC
+             LIMIT 1)
+        ) AS REAL
+    ) * 100.0 /
+    (SELECT pa.overall_rating
+     FROM Player_Attributes pa
+     JOIN Player pl ON pa.player_api_id = pl.player_api_id
+     WHERE pl.player_name = 'Paulin Puel'
+     ORDER BY pa.date DESC
+     LIMIT 1) AS percentage_higher","columns=[""(SUM(CASE WHEN t1.player_name = 'Ariel Borysiuk' THEN t2.overall_rating ELSE 0 END) * 1.0 - SUM(CASE WHEN t1.player_name = 'Paulin Puel' THEN t2.overall_rating ELSE 0 END)) * 100 / SUM(CASE WHEN t1.player_name = 'Paulin Puel' THEN t2.overall_rating ELSE 0 END)""] rows=[(133.7260677466863,)]","columns=['percentage_higher'] rows=[(15.254237288135593,)]",
+1107,moderate,gold_ambiguous_or_wrong,"The gold query picks the most recent date overall (due to ordering by date after selecting all rows), not the earliest date when Kevin Constant achieved his maximum crossing score; the predicted query correctly finds the earliest date with the max crossing.",gold_ambiguous_or_wrong,"gold ends with ORDER BY date DESC, returning the latest date overall","claude-opus-5-5 (model review, not human)",When was the first time did Kevin Constant have his highest crossing score? Give the date.,Kevin Constant refers to player_name = 'Kevin Constant'; highest crossing score refers to MAX(crossing),"SELECT `date` FROM ( SELECT t2.crossing, t2.`date` FROM Player AS t1 INNER JOIN Player_Attributes AS t2 ON t1.player_fifa_api_id = t2.player_fifa_api_id WHERE t1.player_name = 'Kevin Constant' ORDER BY t2.crossing DESC) ORDER BY date DESC LIMIT 1","SELECT MIN(pa.date) AS date
+FROM Player_Attributes pa
+JOIN Player p ON pa.player_api_id = p.player_api_id
+WHERE p.player_name = 'Kevin Constant'
+  AND pa.crossing = (
+    SELECT MAX(pa2.crossing)
+    FROM Player_Attributes pa2
+    JOIN Player p2 ON pa2.player_api_id = p2.player_api_id
+    WHERE p2.player_name = 'Kevin Constant'
+  )","columns=['date'] rows=[('2016-04-21 00:00:00',)]","columns=['date'] rows=[('2013-02-15 00:00:00',)]",
+1127,moderate,gold_ambiguous_or_wrong,"The gold query returns only distinct country names, while the question asks to locate players and state their countries; the model’s query correctly includes player names, so the mismatch is due to an arguably incorrect or ambiguous gold SQL.",gold_ambiguous_or_wrong,gold uses only home_player_8 and omits player names,"claude-opus-5-5 (model review, not human)","Locate players with vision scores of 90 and above, state the country of these players.",vision scores of 90 and above refers to vision > 89,SELECT DISTINCT t4.name FROM Player_Attributes AS t1 INNER JOIN Player AS t2 ON t1.player_api_id = t2.player_api_id INNER JOIN Match AS t3 ON t2.player_api_id = t3.home_player_8 INNER JOIN Country AS t4 ON t3.country_id = t4.id WHERE t1.vision > 89,"SELECT 
+    p.player_name,
+    c.name AS country
+FROM Player p
+JOIN Player_Attributes pa 
+    ON p.player_api_id = pa.player_api_id
+JOIN (
+    SELECT home_player_1 AS player_api_id, country_id FROM Match
+    UNION ALL SELECT home_player_2, country_id FROM Match
+    UNION ALL SELECT home_player_3, country_id FROM Match
+    UNION ALL SELECT home_player_4, country_id FROM Match
+    UNION ALL SELECT home_player_5, country_id FROM Match
+    UNION ALL SELECT home_player_6, country_id FROM Match
+    UNION ALL SELECT home_player_7, country_id FROM Match
+    UNION ALL SELECT home_player_8, country_id FROM Match
+    UNION ALL SELECT home_player_9, country_id FROM Match
+    UNION ALL SELECT home_player_10, country_id FROM Match
+    UNION ALL SELECT home_player_11, country_id FROM Match
+    UNION ALL SELECT away_player_1, country_id FROM Match
+    UNION ALL SELECT away_player_2, country_id FROM Match
+    UNION ALL SELECT away_player_3, country_id FROM Match
+    UNION ALL SELECT away_player_4, country_id FROM Match
+    UNION ALL SELECT away_player_5, country_id FROM Match
+    UNION ALL SELECT away_player_6, country_id FROM Match
+    UNION ALL SELECT away_player_7, country_id FROM Match
+    UNION ALL SELECT away_player_8, country_id FROM Match
+    UNION ALL SELECT away_player_9, country_id FROM Match
+    UNION ALL SELECT away_player_10, country_id FROM Match
+    UNION ALL SELECT away_player_11, country_id FROM Match
+) mc 
+    ON p.player_api_id = mc.player_api_id
+JOIN Country c 
+    ON mc.country_id = c.id
+WHERE pa.vision > 89
+GROUP BY p.player_name, c.name","columns=['name'] rows=[('England',), ('France',), ('Germany',), ('Italy',), ('Spain',)]","columns=['player_name', 'country'] rows=[('Alessandro Del Piero', 'Italy'), ('Andrea Pirlo', 'Italy'), ('Andres Iniesta', 'Spain'), ('Antonio Cassano', 'Italy'), ('Arda Turan', 'Spain')] ...",
+1142,simple,wrong_filter_or_value,"The predicted query filters on l.name = 'Serie A' (and joins Country) instead of the correct league name 'Italy Serie A', causing no rows to match.",wrong_filter_or_value,league name 'Serie A' instead of stored 'Italy Serie A',"claude-opus-5-5 (model review, not human)","In the 2015–2016 season, how many games were played in the Italian Serie A league?",In the 2015–2016 season refers to season = '2015/2016',SELECT COUNT(t2.id) FROM League AS t1 INNER JOIN Match AS t2 ON t1.id = t2.league_id WHERE t1.name = 'Italy Serie A' AND t2.season = '2015/2016',"SELECT COUNT(*) AS game_count
+FROM Match AS m
+JOIN League AS l ON m.league_id = l.id
+JOIN Country AS c ON l.country_id = c.id
+WHERE m.season = '2015/2016'
+  AND l.name = 'Serie A'
+  AND c.name = 'Italy'","columns=['COUNT(t2.id)'] rows=[(380,)]","columns=['game_count'] rows=[(0,)]",
+1178,simple,wrong_filter_or_value,"The predicted query omits the `First Date IS NOT NULL` filter, causing it to select a different patient (with a NULL First Date) and thus return the wrong gender.",wrong_filter_or_value,NULL First Date sorts first; needs IS NOT NULL,"claude-opus-5-5 (model review, not human)",What was the gender of the first AORTITIS diagnosed patient?,gender means SEX; 'AORTITIS' refers to Diagnosis;,SELECT SEX FROM Patient WHERE Diagnosis = 'AORTITIS' AND `First Date` IS NOT NULL ORDER BY `First Date` ASC LIMIT 1,"SELECT P.SEX AS gender
+FROM Patient P
+WHERE P.Diagnosis = 'AORTITIS'
+ORDER BY P.`First Date` ASC
+LIMIT 1","columns=['SEX'] rows=[('F',)]","columns=['gender'] rows=[('M',)]",
+1179,moderate,gold_ambiguous_or_wrong,"The model returns only the aCL IgM value, while the gold query returns all three aCL isotypes; the question does not explicitly require all three columns, making the gold answer arguably ambiguous.",gold_ambiguous_or_wrong,evidence says aCL IgM; gold returns three columns,"claude-opus-5-5 (model review, not human)","For the patient who was diagnosed with SLE on 1994/2/19, what was his/her anti-Cardiolipin antibody concentration status on 1993/11/12?",diagnosed with SLE refers to Diagnosis = 'SLE'; 1994/2/19 refers to Description = '1994-02-19'; anti-Cardiolipin refers to aCL IgM; 1993/11/12 refers to Examination Date = '1993/11/12',"SELECT `aCL IgA`, `aCL IgG`, `aCL IgM` FROM Examination WHERE ID IN ( SELECT ID FROM Patient WHERE Diagnosis = 'SLE' AND Description = '1994-02-19' ) AND `Examination Date` = '1993-11-12'","SELECT e.`aCL IgM`
+FROM Patient p
+JOIN Examination e ON p.ID = e.ID
+WHERE p.Diagnosis = 'SLE'
+  AND p.Description = '1994-02-19'
+  AND e.`Examination Date` = '1993-11-12'","columns=['aCL IgA', 'aCL IgG', 'aCL IgM'] rows=[(3, 5.1, 4.1)]","columns=['aCL IgM'] rows=[(4.1,)]",
+1205,moderate,wrong_aggregation,"The prediction aggregates to a single Yes/No using EXISTS, while the gold query returns a row per laboratory record with a boolean per row, leading to different result sets.",gold_ambiguous_or_wrong,patient has many lab records and evidence's 'normal' range is inverted; ill-posed,"claude-opus-5-5 (model review, not human)",Was the patient with the number 57266's uric acid within a normal range?,uric acid within a normal range refers to UA > 8.0 and SEX = 'M'OR UA > 6.5 and SEX = 'F',SELECT CASE WHEN (T1.SEX = 'F' AND T2.UA > 6.5) OR (T1.SEX = 'M' AND T2.UA > 8.0) THEN true ELSE false END FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T1.ID = 57266,"SELECT 
+    CASE 
+        WHEN EXISTS (
+            SELECT 1
+            FROM Laboratory L
+            JOIN Patient P ON L.ID = P.ID
+            WHERE L.ID = 57266
+              AND (
+                  (P.SEX = 'M' AND L.UA > 8.0) OR
+                  (P.SEX = 'F' AND L.UA > 6.5)
+              )
+        ) THEN 'Yes'
+        ELSE 'No'
+    END AS within_normal_range","columns=[""CASE WHEN (T1.SEX = 'F' AND T2.UA > 6.5) OR (T1.SEX = 'M' AND T2.UA > 8.0) THEN true ELSE false END""] rows=[(0,), (0,), (0,), (0,), (0,)] ...","columns=['within_normal_range'] rows=[('Yes',)]",
+1217,moderate,wrong_join,"The prediction uses a LEFT JOIN with a subquery to select only the latest lab record and adds an ID column, whereas the gold query uses an inner join on all laboratory rows and returns only the status column.",gold_ambiguous_or_wrong,"one status per patient (latest record, with ID) is a reasonable reading","claude-opus-5-5 (model review, not human)","For all patient born in 1982, state if their albumin is within normal range.",Year(Birthday) = '1982'; albumin is within normal range refers to ALB between 3.5 and 5.5,"SELECT CASE WHEN T2.ALB >= 3.5 AND T2.ALB <= 5.5 THEN 'normal' ELSE 'abnormal' END FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE STRFTIME('%Y', T1.Birthday) = '1982'","SELECT 
+    p.ID,
+    CASE 
+        WHEN l.ALB BETWEEN 3.5 AND 5.5 THEN 'Within normal range'
+        ELSE 'Out of normal range'
+    END AS AlbuminStatus
+FROM Patient p
+LEFT JOIN (
+    SELECT ID, ALB
+    FROM Laboratory
+    WHERE (ID, Date) IN (
+        SELECT ID, MAX(Date) 
+        FROM Laboratory 
+        GROUP BY ID
+    )
+) l ON p.ID = l.ID
+WHERE strftime('%Y', p.Birthday) = '1982'","columns=[""CASE WHEN T2.ALB >= 3.5 AND T2.ALB <= 5.5 THEN 'normal' ELSE 'abnormal' END""] rows=[('normal',), ('normal',), ('normal',), ('normal',), ('normal',)] ...","columns=['ID', 'AlbuminStatus'] rows=[(102490, 'Within normal range'), (5470945, 'Out of normal range'), (5786204, 'Out of normal range'), (5803662, 'Out of normal range')]",
+1222,simple,wrong_aggregation,"The prediction uses COUNT(DISTINCT p.ID) which deduplicates patients, whereas the gold query counts all matching rows (COUNT(T1.ID)), causing a much smaller result.",gold_ambiguous_or_wrong,'how many male patients' = distinct patients; gold counts lab rows,"claude-opus-5-5 (model review, not human)",How many male patients are are with creatinine index out of the normal range?,creatinine (CRE) out of the normal range refers to CRE > = 1.5; Male refers to Sex = 'M',SELECT COUNT(T1.ID) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.CRE >= 1.5 AND T1.SEX = 'M',"SELECT COUNT(DISTINCT p.ID) AS MalePatients
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE p.SEX = 'M' AND l.CRE >= 1.5","columns=['COUNT(T1.ID)'] rows=[(320,)]","columns=['MalePatients'] rows=[(7,)]",
+1264,moderate,wrong_filter_or_value,"The predicted query filters on Examination.Thrombosis > 0 instead of the Patient.Diagnosis = 'APS' condition used in the gold query, leading to a different result set.",evidence_misread,evidence says blood clots = Diagnosis APS; pred used Thrombosis,"claude-opus-5-5 (model review, not human)","Among the patients have blood clots in veins, how many of them have a normal level of complement 4?",APS will result in Blood Clots in veins; normal level of complement 4 refers to C4 > 10; Should compute the number of different ones,SELECT COUNT(DISTINCT T1.ID) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.C4 > 10 AND T1.Diagnosis = 'APS',"SELECT COUNT(DISTINCT e.ID) AS patient_count
+FROM Examination AS e
+JOIN Laboratory AS l ON e.ID = l.ID
+WHERE e.Thrombosis > 0
+  AND l.C4 > 10","columns=['COUNT(DISTINCT T1.ID)'] rows=[(1,)]","columns=['patient_count'] rows=[(0,)]",
+1273,moderate,wrong_join,"The prediction queries the Examination table only, while the gold query joins Patient and Laboratory to filter on SSB and Diagnosis, leading to a mismatched result set.",schema_linking_miss,"SSB is in Laboratory; ""SSB"" on Examination became a string literal","claude-opus-5-5 (model review, not human)",How many patients have a normal anti-SSB and are diagnosed with SLE in the examination?,"normal anti-SSB refers to SSB IN('-', '+-'); '-' is expressed as 'negative' and '+-' is expressed as '0' in the database ; diagnosed with SLE refers to Diagnosis = 'SLE'; Should compute the number of distinct ones",SELECT COUNT(DISTINCT T1.ID) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.SSB = 'negative' OR '0' AND T1.Diagnosis = 'SLE',"SELECT COUNT(DISTINCT ID) AS patient_count
+FROM Examination
+WHERE (""SSB"" = 'negative' OR ""SSB"" = '0')
+  AND Diagnosis = 'SLE'","columns=['COUNT(DISTINCT T1.ID)'] rows=[(29,)]","columns=['patient_count'] rows=[(0,)]",
+1275,moderate,gold_ambiguous_or_wrong,"The gold query filters CENTROMEA and SSB with ('negative','0') while the evidence defines normal values as ('-','+-'); the model follows the evidence, so the gold query is likely incorrect or ambiguous.",wrong_filter_or_value,"stored values are 'negative'/'0' (in the column's sample values); evidence's '-','+-' is misleading","claude-opus-5-5 (model review, not human)","Among the patients who has a normal level of anti-centromere and a normal level of anti-SSB, how many of them are male?","normal level of anti-centromere refers to CENTROMEA IN('-', '+-'); normal level of anti-SSB refers to SSB IN('-', '+-'); male refers to Sex = 'M'; Should consider DISTINCT in the final result;","SELECT COUNT(DISTINCT T1.ID) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.CENTROMEA IN ('negative', '0') AND T2.SSB IN ('negative', '0') AND T1.SEX = 'M'","SELECT COUNT(DISTINCT p.ID) AS male_count
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE p.SEX = 'M'
+  AND l.CENTROMEA IN ('-', '+-')
+  AND l.SSB IN ('-', '+-')","columns=['COUNT(DISTINCT T1.ID)'] rows=[(1,)]","columns=['male_count'] rows=[(0,)]",
+1277,moderate,wrong_filter_or_value,"The predicted query casts DNA to REAL before comparing, which changes the filter semantics and excludes rows that the gold query includes, leading to a count of 0 instead of 4.",gold_ambiguous_or_wrong,"verified: DNA is TEXT, so gold's DNA < 8 matches '18', '26.5'; pred's CAST is correct","claude-opus-5-5 (model review, not human)","How many patients have a normal anti-DNA level, yet their data are not recorded.",normal anti-DNA level refers to DNA < 8; data are not recorded refers to Description IS NULL; Should compute the number of unique ones,SELECT COUNT(DISTINCT T1.ID) FROM Patient AS T1 INNER JOIN Laboratory AS T2 ON T1.ID = T2.ID WHERE T2.DNA < 8 AND T1.Description IS NULL,"SELECT COUNT(DISTINCT p.ID) AS patient_count
+FROM Patient p
+JOIN Laboratory l ON p.ID = l.ID
+WHERE p.Description IS NULL
+  AND CAST(l.DNA AS REAL) < 8","columns=['COUNT(DISTINCT T1.ID)'] rows=[(4,)]","columns=['patient_count'] rows=[(0,)]",
+1370,simple,gold_ambiguous_or_wrong,"The model returns all expense columns while the gold query returns only expense_id and expense_description; the question does not specify which columns, so the gold query’s column selection is ambiguous or overly restrictive.",gold_ambiguous_or_wrong,all expense columns vs two; question doesn't specify,"claude-opus-5-5 (model review, not human)",List all the expenses incurred by the vice president.,expense refers to expense_description; 'Vice President' is a position of the Student Club,"SELECT T2.expense_id, T2.expense_description FROM member AS T1 INNER JOIN expense AS T2 ON T1.member_id = T2.link_to_member WHERE T1.position = 'Vice President'","SELECT e.*
+FROM expense e
+JOIN member m ON e.link_to_member = m.member_id
+WHERE m.position = 'Vice President'","columns=['expense_id', 'expense_description'] rows=[('rec1oMgNFt7Y0G40x', 'Pizza'), ('recHPdtBtpThSA9lq', 'Pizza'), ('recILV3eykJuWc489', 'Pizza'), ('recIudsuLiDpzK8Io', 'Posters'), ('recJnyr7Z1CjAlHgA', 'Posters')] ...","columns=['expense_id', 'expense_description', 'expense_date', 'cost', 'approved', 'link_to_member', 'link_to_budget'] rows=[('rec1oMgNFt7Y0G40x', 'Pizza', '2019-09-10', 51.81, 'true', 'recD078PnS3x2doBe', 'recwXIiKoBMjXJsGZ'), ('recHPdtBtpThSA9lq', 'Pizza', '2019-10-22', 92.82, 'true', 'recD078PnS3x2doBe', 'recr60T1tLsfdICV8'), ('recILV3eykJuWc489', 'Pizza', '2019-11-19', 62.6, 'true', 'recD078PnS3x2doBe', 'reczf4LoOK6z7oOec'), ('recIudsuLiDpzK8Io', 'Posters', '2019-09-01', 54.25, None, 'recD078PnS3x2doBe', 'recMc8TbR76rmUSHG'), ('recJnyr7Z1CjAlHgA', 'Posters', '2019-10-01', 54.25, 'true', 'recD078PnS3x2doBe', 'recTxecmwIhCdIKvl')] ...",
+1432,moderate,gold_ambiguous_or_wrong,"The gold query omits the required source='Student_Club' filter and uses COUNT(income_id) instead of COUNT(member_id) as the denominator, leading to a result that does not match the intended interpretation of the question.",wrong_filter_or_value,invented source = 'Student_Club' (no such source in income; verified),"claude-opus-5-5 (model review, not human)","Among the members with t-shirt size of medium, what is the percentage of the amount 50 received by the Student_Club?","t_shirt_size = 'Medium' where position = 'Member'; percentage = DIVIDE(COUNT(amount = 50), COUNT(member_id)) * 100",SELECT CAST(SUM(CASE WHEN T2.amount = 50 THEN 1.0 ELSE 0 END) AS REAL) * 100 / COUNT(T2.income_id) FROM member AS T1 INNER JOIN income AS T2 ON T1.member_id = T2.link_to_member WHERE T1.position = 'Member' AND T1.t_shirt_size = 'Medium',"SELECT 
+    CAST(SUM(CASE WHEN i.amount = 50 AND i.source = 'Student_Club' THEN 1 ELSE 0 END) AS REAL) * 100.0 
+    / COUNT(DISTINCT m.member_id) AS percentage
+FROM member AS m
+LEFT JOIN income AS i ON m.member_id = i.link_to_member
+WHERE m.t_shirt_size = 'Medium' 
+  AND m.position = 'Member'","columns=['CAST(SUM(CASE WHEN T2.amount = 50 THEN 1.0 ELSE 0 END) AS REAL) * 100 / COUNT(T2.income_id)'] rows=[(100.0,)]","columns=['percentage'] rows=[(0.0,)]",
+1433,simple,schema_linking_miss,"The predicted query selects the state column as the country, while the gold query selects the county column; the model used the wrong column to answer the question.",gold_ambiguous_or_wrong,'countries' is a typo for county; question ill-posed,"claude-opus-5-5 (model review, not human)",Which countries have zip codes with post office boxes?,zip codes that have post office boxes refers to type = 'PO Box',SELECT DISTINCT county FROM zip_code WHERE type = 'PO Box' AND county IS NOT NULL,"SELECT DISTINCT state AS country
+FROM zip_code
+WHERE type = 'PO Box'","columns=['county'] rows=[('Lares Municipio',), ('Vega Baja Municipio',), ('Culebra Municipio',), ('Aibonito Municipio',), ('San Juan Municipio',)] ...","columns=['country'] rows=[('Puerto Rico',), ('Massachusetts',), ('Rhode Island',), ('New Hampshire',), ('Maine',)] ...",
+1453,moderate,gold_ambiguous_or_wrong,"The gold query computes AVG(cost) over all expenses instead of restricting to the 'Parking' category, so its result set differs from the model’s query which correctly averages only parking costs.",gold_ambiguous_or_wrong,evidence averages parking costs only; gold averages all expenses,"claude-opus-5-5 (model review, not human)",List the name of events with less than average parking cost.,"name of events refers to event_name; less than average parking cost refers to cost < DIVIDE(SUM(cost), COUNT(event_id)) where category = 'Parking'",SELECT T1.event_name FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event INNER JOIN expense AS T3 ON T2.budget_id = T3.link_to_budget WHERE T2.category = 'Parking' AND T3.cost < (SELECT AVG(cost) FROM expense),"SELECT e.event_name
+FROM event e
+WHERE EXISTS (
+    SELECT 1
+    FROM expense ex
+    JOIN budget b ON ex.link_to_budget = b.budget_id
+    WHERE b.link_to_event = e.event_id
+      AND LOWER(b.category) = 'parking'
+      AND ex.cost < (
+          SELECT AVG(ex2.cost)
+          FROM expense ex2
+          JOIN budget b2 ON ex2.link_to_budget = b2.budget_id
+          WHERE LOWER(b2.category) = 'parking'
+      )
+)","columns=['event_name'] rows=[('November Speaker',), ('October Speaker',), ('September Speaker',)]",columns=['event_name'] rows=[],
+1481,challenging,wrong_aggregation,"The predicted SQL averages consumption over all customers in each segment (AVG(total_consumption)) instead of computing the average for the customers with the minimum consumption as required, so the aggregation logic is incorrect.",wrong_aggregation,averages all customers per segment instead of the lowest-consumption ones,"claude-opus-5-5 (model review, not human)","What is the difference in the annual average consumption of the customers with the least amount of consumption paid in CZK for 2013 between SME and LAM, LAM and KAM, and KAM and SME?",annual average consumption of customer with the lowest consumption in each segment = total consumption per year / the number of customer with lowest consumption in each segment; Difference in annual average = SME's annual average - LAM's annual average; Difference in annual average = LAM's annual average - KAM's annual average; Year 2013 can be presented as Between 201301 And 201312; The first 4 strings of the Date values in the yearmonth table can represent year.,"SELECT CAST(SUM(IIF(T1.Segment = 'SME', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) - CAST(SUM(IIF(T1.Segment = 'LAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) , CAST(SUM(IIF(T1.Segment = 'LAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) - CAST(SUM(IIF(T1.Segment = 'KAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) , CAST(SUM(IIF(T1.Segment = 'KAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) - CAST(SUM(IIF(T1.Segment = 'SME', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) FROM customers AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Currency = 'CZK' AND T2.Consumption = ( SELECT MIN(Consumption) FROM yearmonth ) AND T2.Date BETWEEN 201301 AND 201312","WITH cust_consumption AS (
+    SELECT 
+        c.CustomerID,
+        c.Segment,
+        SUM(ym.Consumption) AS total_consumption
+    FROM yearmonth ym
+    JOIN customers c ON c.CustomerID = ym.CustomerID
+    WHERE ym.Date BETWEEN '201301' AND '201312'
+      AND c.Currency = 'CZK'
+    GROUP BY c.CustomerID, c.Segment
+),
+segment_min_avg AS (
+    SELECT 
+        Segment,
+        MIN(total_consumption) AS min_consumption,
+        AVG(total_consumption) AS avg_min_consumption
+    FROM cust_consumption
+    GROUP BY Segment
+)
+SELECT
+    (SELECT avg_min_consumption FROM segment_min_avg WHERE Segment = 'SME') -
+    (SELECT avg_min_consumption FROM segment_min_avg WHERE Segment = 'LAM') AS diff_SME_LAM,
+    (SELECT avg_min_consumption FROM segment_min_avg WHERE Segment = 'LAM') -
+    (SELECT avg_min_consumption FROM segment_min_avg WHERE Segment = 'KAM') AS diff_LAM_KAM,
+    (SELECT avg_min_consumption FROM segment_min_avg WHERE Segment = 'KAM') -
+    (SELECT avg_min_consumption FROM segment_min_avg WHERE Segment = 'SME') AS diff_KAM_SME","columns=[""CAST(SUM(IIF(T1.Segment = 'SME', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) - CAST(SUM(IIF(T1.Segment = 'LAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID)"", ""CAST(SUM(IIF(T1.Segment = 'LAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) - CAST(SUM(IIF(T1.Segment = 'KAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID)"", ""CAST(SUM(IIF(T1.Segment = 'KAM', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID) - CAST(SUM(IIF(T1.Segment = 'SME', T2.Consumption, 0)) AS REAL) / COUNT(T1.CustomerID)""] rows=[(0.0, 582092.86, -582092.86)]","columns=['diff_SME_LAM', 'diff_LAM_KAM', 'diff_KAM_SME'] rows=[(-236009.77161441653, -332178.0695389799, 568187.8411533964)]",
+1512,simple,wrong_aggregation,"The predicted query orders by SUM(Amount * Price) instead of SUM(Price), changing the aggregation calculation and yielding a different top‑spending customer.",wrong_aggregation,Price is the transaction total; Amount * Price double-counts,"claude-opus-5-5 (model review, not human)",Which customer paid the most in 2012/8/25?,'2012/8/25' can be represented by '2012-08-25',SELECT CustomerID FROM transactions_1k WHERE Date = '2012-08-25' GROUP BY CustomerID ORDER BY SUM(Price) DESC LIMIT 1,"SELECT CustomerID
+FROM transactions_1k
+WHERE Date = '2012-08-25'
+GROUP BY CustomerID
+ORDER BY SUM(Amount * Price) DESC
+LIMIT 1","columns=['CustomerID'] rows=[(19182,)]","columns=['CustomerID'] rows=[(7938,)]",
+1522,simple,wrong_filter_or_value,"The predicted query filters dates with `substr(Date, 1, 7) = '2013-06'`, but the evidence indicates dates are stored as 'YYYYMM' (e.g., '201306'), so the filter never matches and returns no rows.",evidence_misread,evidence points to yearmonth; pred searched transactions_1k,"claude-opus-5-5 (model review, not human)","There's one customer spent 214582.17 in the June of 2013, which currency did he/she use?",June of 2013 means Date contains '201306' in the yearmonth.date of the database,SELECT T2.Currency FROM yearmonth AS T1 INNER JOIN customers AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Date = '201306' AND T1.Consumption = 214582.17,"SELECT DISTINCT c.Currency
+FROM customers c
+JOIN (
+    SELECT CustomerID
+    FROM transactions_1k
+    WHERE substr(Date, 1, 7) = '2013-06'   -- dates in June 2013
+    GROUP BY CustomerID
+    HAVING ROUND(SUM(Amount * Price), 2) = 214582.17
+) t ON c.CustomerID = t.CustomerID","columns=['Currency'] rows=[('CZK',)]",columns=['Currency'] rows=[],

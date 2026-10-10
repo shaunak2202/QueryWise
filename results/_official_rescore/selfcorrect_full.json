@@ -1,0 +1,11 @@
+{
+  "run": "selfcorrect_full",
+  "n": 1534,
+  "official_correct": 864,
+  "official_ex": 0.5632333767926988,
+  "run_ex": 0.5632333767926988,
+  "disagreements_under_parallel_load": [],
+  "disagreements": [],
+  "git_commit": "367a4c72b4abb5eb5ae576ac53da8c6dad1e0dc5",
+  "git_dirty": true
+}

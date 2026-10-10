@@ -1,4 +1,4 @@
-"""Error analysis (Phase 5): LLM pre-labels each failure; a human spot-checks a sample.
+"""Error analysis (Phase 5): LLM pre-labels each failure; a reviewer spot-checks a sample.
 
 Unlike the agent, the labeller *does* see gold SQL and gold results. That is fine here: labelling
 happens after evaluation and never feeds back into predictions.
@@ -220,3 +220,62 @@ def cost_summary(
 
 def to_json(obj: ErrorCase | ErrorLabel) -> str:
     return json.dumps(asdict(obj))
+
+
+def review_adjusted_shares(
+    llm_counts: dict[str, int], reviewed: list[tuple[str, str]]
+) -> dict[str, float | None]:
+    """Estimated share of *all* failures in each category, according to the reviewer.
+
+    The spot-check sample is stratified by LLM label (small categories are over-sampled), so raw
+    reviewer counts are biased. Instead: share(c) = sum over LLM categories k of
+    P(LLM = k) * P(reviewer = c | LLM = k), with P(reviewer | LLM) estimated from the reviewed
+    rows (``reviewed`` = [(llm_label, review_label), ...]). LLM categories with failures but no
+    reviewed row make the estimate undefined (None for every category).
+    """
+    total = sum(llm_counts.values())
+    by_llm: dict[str, list[str]] = {}
+    for llm, review in reviewed:
+        by_llm.setdefault(llm, []).append(review)
+    if total == 0 or any(n and k not in by_llm for k, n in llm_counts.items()):
+        return {c: None for c in CATEGORIES}
+    shares = dict.fromkeys(CATEGORIES, 0.0)
+    for k, n in llm_counts.items():
+        if not n:
+            continue
+        reviews = by_llm[k]
+        for c in reviews:
+            shares[c] += (n / total) / len(reviews)
+    return shares
+
+
+CATEGORIES_LIST = list(CATEGORIES)
+
+
+def review_adjusted_ci95(
+    llm_counts: dict[str, int],
+    reviewed: list[tuple[str, str]],
+    *,
+    resamples: int = 10_000,
+    seed: int = 0,
+) -> dict[str, list[float] | None]:
+    """Percentile bootstrap CI of ``review_adjusted_shares``: reviewed rows are resampled within
+    each LLM-label stratum (the sampling design), LLM counts held fixed."""
+    import random
+
+    by_llm: dict[str, list[tuple[str, str]]] = {}
+    for pair in reviewed:
+        by_llm.setdefault(pair[0], []).append(pair)
+    if review_adjusted_shares(llm_counts, reviewed)[CATEGORIES_LIST[0]] is None:
+        return {c: None for c in CATEGORIES}
+    rng = random.Random(seed)
+    draws: dict[str, list[float]] = {c: [] for c in CATEGORIES}
+    for _ in range(resamples):
+        sample = [rng.choice(rows) for rows in by_llm.values() for _ in rows]
+        for c, v in review_adjusted_shares(llm_counts, sample).items():
+            draws[c].append(v)
+    out: dict[str, list[float] | None] = {}
+    for c, vals in draws.items():
+        vals.sort()
+        out[c] = [vals[int(0.025 * (resamples - 1))], vals[int(0.975 * (resamples - 1))]]
+    return out
